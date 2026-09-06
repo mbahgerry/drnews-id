@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import {urlFor} from '@/lib/sanity'
+import {imageUrl} from '@/lib/sanity'
 import type {CategoryGroup} from '@/types'
 
 // Satu kategori = satu kolom mandiri: artikel pertama tampil dengan gambar,
@@ -10,6 +10,7 @@ import type {CategoryGroup} from '@/types'
 export default function CategoryColumn({category}: {category: CategoryGroup}) {
   if (!category.posts || category.posts.length === 0) return null
   const [first, ...rest] = category.posts
+  const firstImage = imageUrl(first.mainImage, 600, 375)
 
   return (
     <div>
@@ -26,12 +27,15 @@ export default function CategoryColumn({category}: {category: CategoryGroup}) {
       <article className="group mb-4">
         <Link href={`/artikel/${first.slug}`}>
           <div className="relative w-full aspect-[16/10] mb-3 overflow-hidden bg-gray-100">
-            <Image
-              src={urlFor(first.mainImage).width(600).height(375).url()}
-              alt={first.mainImage?.alt || first.title}
-              fill
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
-            />
+            {firstImage && (
+              <Image
+                src={firstImage}
+                alt={first.mainImage?.alt || first.title}
+                fill
+                sizes="(max-width: 768px) 100vw, 33vw"
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
+              />
+            )}
           </div>
           <span className="text-xs font-bold uppercase tracking-wide text-brand">
             {first.category?.title}

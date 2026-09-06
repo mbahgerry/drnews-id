@@ -11,6 +11,7 @@ export const structure: StructureResolver = (S) =>
       S.documentTypeListItem('author').title('Penulis'),
       S.documentTypeListItem('tag').title('Tag'),
       S.divider(),
+      S.documentTypeListItem('subscriber').title('Pelanggan Newsletter'),
       S.listItem()
         .title('Breaking News')
         .child(

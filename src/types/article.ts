@@ -17,6 +17,7 @@ export type ArticleDetail = {
   _id: string
   title: string
   publishedAt: string
+  _updatedAt: string
   excerpt: string
   mainImage: any
   body: any[]

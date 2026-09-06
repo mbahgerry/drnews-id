@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import type {DocumentActionComponent, DocumentActionProps} from 'sanity'
 import {useToast} from '@sanity/ui'
-import {Dialog, Box, Stack, Text, Button, Spinner} from '@sanity/ui'
+import {Box, Stack, Text, Button, Spinner} from '@sanity/ui'
 
 type PostDoc = {
   title?: string

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import {client, urlFor} from '@/lib/sanity'
+import {client, imageUrl} from '@/lib/sanity'
 import {TRENDING_INSIGHTS_QUERY} from '@/lib/queries'
 import type {TrendingInsight} from '@/types'
 
@@ -22,26 +22,32 @@ export default async function TrendingInsights() {
         </h2>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {posts.map((post) => (
+        {posts.map((post) => {
+          const src = imageUrl(post.mainImage, 200, 200)
+          return (
           <Link
             key={post._id}
             href={`/artikel/${post.slug}`}
             className="flex gap-4 p-4 rounded-lg border border-gray-200 hover:border-brand transition-colors"
           >
-            <div className="relative w-24 h-24 shrink-0">
-              <Image
-                src={urlFor(post.mainImage).width(200).height(200).url()}
-                alt={post.mainImage?.alt || post.title}
-                fill
-                className="object-cover rounded-md"
-              />
+            <div className="relative w-24 h-24 shrink-0 bg-gray-100 rounded-md overflow-hidden">
+              {src && (
+                <Image
+                  src={src}
+                  alt={post.mainImage?.alt || post.title}
+                  fill
+                  sizes="96px"
+                  className="object-cover rounded-md"
+                />
+              )}
             </div>
             <div>
               <h3 className="font-serif font-bold leading-snug mb-1">{post.title}</h3>
               <p className="text-sm text-gray-600 italic">&ldquo;{post.aiInsight}&rdquo;</p>
             </div>
           </Link>
-        ))}
+          )
+        })}
       </div>
     </section>
   )

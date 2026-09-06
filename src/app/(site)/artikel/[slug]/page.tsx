@@ -1,23 +1,28 @@
 import {draftMode} from 'next/headers'
 import {notFound} from 'next/navigation'
 import type {Metadata} from 'next'
-import {PortableText} from '@portabletext/react'
 import Image from 'next/image'
 import Link from 'next/link'
-import {getClient, urlFor, client} from '@/lib/sanity'
+import {getClient, imageUrl, client} from '@/lib/sanity'
 import {POST_QUERY, ALL_POST_SLUGS_QUERY} from '@/lib/queries'
 import {buildMetadata} from '@/lib/seo'
 import {formatDate, estimateReadingTime} from '@/lib/utils'
 import ShareButtons from '@/components/ui/ShareButtons'
 import RelatedArticles from '@/components/ui/RelatedArticles'
 import TwitterEmbed from '@/components/ui/TwitterEmbed'
+import Breadcrumb from '@/components/ui/Breadcrumb'
+import PortableTextBody from '@/components/ui/PortableTextBody'
 import JsonLd from '@/components/seo/JsonLd'
 import type {ArticleDetail} from '@/types'
 
-function getYoutubeEmbedUrl(url: string): string {
-  const match = url.match(/(?:youtu\.be\/|youtube\.com\/watch\?v=)([^&]+)/)
-  const videoId = match ? match[1] : ''
-  return `https://www.youtube.com/embed/${videoId}`
+// Mengembalikan URL embed YouTube, atau null kalau URL-nya bukan YouTube / tidak dikenali.
+// Versi sebelumnya selalu mengembalikan string `.../embed/` walaupun video ID-nya kosong,
+// sehingga link non-YouTube (atau typo) menghasilkan iframe rusak yang tetap dirender.
+function getYoutubeEmbedUrl(url: string): string | null {
+  const match = url.match(
+    /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/,
+  )
+  return match ? `https://www.youtube.com/embed/${match[1]}` : null
 }
 
 // SSG: saat `next build`, Next.js generate halaman statis untuk SETIAP slug artikel
@@ -33,7 +38,7 @@ export const revalidate = 60
 
 export async function generateMetadata({params}: {params: Promise<{slug: string}>}): Promise<Metadata> {
   const {slug} = await params
-  const post: ArticleDetail = await client.fetch(POST_QUERY, {slug})
+  const post: ArticleDetail | null = await client.fetch(POST_QUERY, {slug})
   if (!post) return {}
   return buildMetadata({
     title: post.title,
@@ -51,11 +56,14 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
 
   // Kalau Draft Mode aktif (editor sedang preview draft dari Studio), pakai previewClient
   // yang bisa baca dokumen belum-publish. Kalau tidak, pakai client biasa (published only).
-  const post: ArticleDetail = await getClient(isDraft).fetch(POST_QUERY, {slug})
+  const post: ArticleDetail | null = await getClient(isDraft).fetch(POST_QUERY, {slug})
 
   if (!post) notFound()
 
   const readingTime = estimateReadingTime(post.body)
+  const heroImage = imageUrl(post.mainImage, 1600, 900)
+  const authorAvatar = imageUrl(post.author?.image, 96, 96)
+  const youtubeUrl = post.videoEmbed ? getYoutubeEmbedUrl(post.videoEmbed) : null
 
   return (
     <main className="max-w-3xl mx-auto py-12 px-4">
@@ -67,6 +75,18 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
           </a>
         </div>
       )}
+
+      {/* Breadcrumb dipasang di sini supaya konsisten dengan halaman kategori/tag/penulis
+          yang sudah memakainya -- sebelumnya justru halaman artikel (yang paling dalam
+          hierarkinya) satu-satunya yang tidak punya breadcrumb. */}
+      <Breadcrumb
+        items={[
+          ...(post.category
+            ? [{label: post.category.title, href: `/kategori/${post.category.slug}`}]
+            : []),
+          {label: post.title},
+        ]}
+      />
 
       {post.category && (
         <Link
@@ -83,33 +103,46 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
 
       <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-gray-200">
         <p className="text-sm text-gray-500">
-          Oleh <span className="font-semibold text-gray-800">{post.author?.name}</span> ·{' '}
+          {post.author ? (
+            <>
+              Oleh{' '}
+              <Link
+                href={`/penulis/${post.author.slug}`}
+                className="font-semibold text-gray-800 hover:text-brand"
+              >
+                {post.author.name}
+              </Link>{' '}
+              ·{' '}
+            </>
+          ) : null}
           {formatDate(post.publishedAt)} · {readingTime} menit baca
         </p>
         <ShareButtons title={post.title} />
       </div>
 
-      {post.mainImage && (
+      {heroImage && (
         <Image
-          src={urlFor(post.mainImage).width(1600).height(900).url()}
-          alt={post.mainImage.alt || post.title}
+          src={heroImage}
+          alt={post.mainImage?.alt || post.title}
           width={1600}
           height={900}
+          sizes="(max-width: 768px) 100vw, 768px"
           className="mb-8 w-full h-auto"
           priority
         />
       )}
 
-      <div className="prose prose-lg max-w-none prose-headings:font-serif prose-headings:font-bold">
-        <PortableText value={post.body} />
+      <div className="prose prose-lg max-w-none prose-headings:font-serif prose-headings:font-bold prose-a:text-brand">
+        <PortableTextBody value={post.body} />
       </div>
 
-      {post.videoEmbed && (
+      {youtubeUrl && (
         <div className="mt-8 aspect-video">
           <iframe
             className="w-full h-full rounded-md"
-            src={getYoutubeEmbedUrl(post.videoEmbed)}
-            title="Video"
+            src={youtubeUrl}
+            title={`Video: ${post.title}`}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
           />
         </div>
@@ -121,13 +154,13 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
         </div>
       )}
 
-      {post.tags?.length > 0 && (
+      {post.tags.length > 0 && (
         <div className="mt-8 flex gap-2 flex-wrap">
           {post.tags.map((tag) => (
             <Link
               key={tag.slug}
               href={`/tag/${tag.slug}`}
-              className="text-xs uppercase tracking-wide bg-gray-100 text-gray-700 px-3 py-1 rounded-full hover:bg-brand hover:text-white"
+              className="text-xs uppercase tracking-wide bg-gray-100 text-gray-700 px-3 py-1 rounded-full hover:bg-brand hover:text-white transition-colors"
             >
               #{tag.title}
             </Link>
@@ -137,8 +170,19 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
 
       {post.author?.bio && (
         <div className="mt-10 p-6 bg-gray-50 rounded-lg flex gap-4 items-start">
+          {authorAvatar && (
+            <Image
+              src={authorAvatar}
+              alt={post.author.name}
+              width={48}
+              height={48}
+              className="rounded-full object-cover shrink-0"
+            />
+          )}
           <div>
-            <p className="font-serif font-bold">{post.author.name}</p>
+            <Link href={`/penulis/${post.author.slug}`} className="font-serif font-bold hover:text-brand">
+              {post.author.name}
+            </Link>
             <p className="text-sm text-gray-600 mt-1">{post.author.bio}</p>
           </div>
         </div>
@@ -151,7 +195,9 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
         excerpt={post.excerpt}
         mainImage={post.mainImage}
         publishedAt={post.publishedAt}
+        updatedAt={post._updatedAt}
         authorName={post.author?.name}
+        authorSlug={post.author?.slug}
         slug={slug}
       />
     </main>

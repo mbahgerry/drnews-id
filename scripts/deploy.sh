@@ -6,7 +6,15 @@
 # dulu) supaya Mbah paham betul tiap langkahnya secara manual sebelum nanti dioptimasi
 # jadi otomatis. Konsisten dengan gaya belajar step-by-step yang Mbah pakai selama ini.
 
-set -e  # Hentikan script kalau ada satu command yang gagal, jangan lanjut membabi buta
+set -euo pipefail
+# -e : berhenti kalau ada command gagal
+# -u : berhenti kalau ada variable yang belum diset (typo nama variable ketahuan)
+# -o pipefail : kegagalan di tengah pipeline tidak tertutupi oleh command terakhir
+
+# Pindah ke root project apa pun direktori tempat script ini dipanggil.
+# Versi sebelumnya mengasumsikan Mbah selalu menjalankannya dari root -- kalau
+# tidak, pengecekan .env.production di bawah salah sasaran dan `cd docker` gagal.
+cd "$(dirname "$0")/.."
 
 echo "==> Menarik kode terbaru dari repository..."
 git pull origin main
@@ -18,9 +26,13 @@ if [ ! -f .env.production ]; then
 fi
 
 echo "==> Build & restart container Docker..."
-cd docker
-docker compose --env-file ../.env.production build
-docker compose --env-file ../.env.production up -d
+docker compose -f docker/docker-compose.yml --env-file .env.production build
+docker compose -f docker/docker-compose.yml --env-file .env.production up -d
+
+echo "==> Membersihkan image lama yang sudah tidak terpakai..."
+# Tanpa ini, tiap deploy meninggalkan image lama tanpa tag ("dangling") dan
+# lama-lama disk server penuh.
+docker image prune -f
 
 echo "==> Selesai. Cek status container:"
-docker compose ps
+docker compose -f docker/docker-compose.yml ps

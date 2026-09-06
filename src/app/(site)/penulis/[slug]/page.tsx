@@ -1,7 +1,7 @@
 import {notFound} from 'next/navigation'
 import Image from 'next/image'
 import type {Metadata} from 'next'
-import {client, urlFor} from '@/lib/sanity'
+import {client, imageUrl} from '@/lib/sanity'
 import {AUTHOR_POSTS_QUERY} from '@/lib/queries'
 import {SITE_NAME} from '@/lib/constants'
 import ArticleCard from '@/components/ui/ArticleCard'
@@ -20,8 +20,9 @@ export async function generateMetadata({params}: {params: Promise<{slug: string}
   const data: Data = await client.fetch(AUTHOR_POSTS_QUERY, {slug})
   if (!data.author) return {}
   return {
-    title: `${data.author.name} — ${SITE_NAME}`,
-    description: `Artikel-artikel yang ditulis oleh ${data.author.name}`,
+    title: data.author.name,
+    description: `Artikel-artikel yang ditulis oleh ${data.author.name} di ${SITE_NAME}`,
+    alternates: {canonical: `/penulis/${slug}`},
   }
 }
 
@@ -31,14 +32,16 @@ export default async function AuthorPage({params}: {params: Promise<{slug: strin
 
   if (!data.author) notFound()
 
+  const avatar = imageUrl(data.author.image, 80, 80)
+
   return (
     <main className="max-w-6xl mx-auto px-4 py-8">
       <Breadcrumb items={[{label: data.author.name}]} />
 
       <div className="flex items-center gap-4 mb-8 pb-6 border-b border-gray-200">
-        {data.author.image && (
+        {avatar && (
           <Image
-            src={urlFor(data.author.image).width(80).height(80).url()}
+            src={avatar}
             alt={data.author.name}
             width={80}
             height={80}

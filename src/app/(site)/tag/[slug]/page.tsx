@@ -16,8 +16,9 @@ export async function generateMetadata({params}: {params: Promise<{slug: string}
   const data: Data = await client.fetch(TAG_POSTS_QUERY, {slug})
   if (!data.tag) return {}
   return {
-    title: `#${data.tag.title} — ${SITE_NAME}`,
-    description: `Artikel dengan tag ${data.tag.title}`,
+    title: `#${data.tag.title}`,
+    description: `Artikel dengan tag ${data.tag.title} di ${SITE_NAME}`,
+    alternates: {canonical: `/tag/${slug}`},
   }
 }
 

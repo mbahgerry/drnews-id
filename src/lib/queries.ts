@@ -1,5 +1,14 @@
 // Kumpulan semua GROQ query di satu tempat, supaya mudah dicari & dirawat.
 // Fragment (potongan projection yang dipakai berulang) ditaruh di atas sebagai konstanta string.
+//
+// CATATAN PENTING soal `array::compact(...)`:
+// Setiap kali kita melakukan dereference array referensi (`field[]->`), Sanity akan
+// mengembalikan `null` untuk elemen yang referensinya sudah tidak valid -- misalnya
+// dokumen tujuan sudah dihapus, ATAU datanya masih format lama (contoh nyata di dataset
+// ini: field `tags` beberapa artikel lama masih berupa array string biasa, bukan
+// referensi ke dokumen `tag`). Kalau `null` itu dibiarkan lolos ke komponen React,
+// build langsung gagal (`Cannot read properties of null`). `array::compact()` membuang
+// elemen null tersebut di sisi server, jadi frontend selalu menerima array yang bersih.
 
 const articleCardFields = /* groq */ `
   _id,
@@ -19,6 +28,22 @@ export const CATEGORIES_QUERY = /* groq */ `
   }
 `
 
+// Query ringan khusus untuk ticker Breaking News di Header. Header dirender di SETIAP
+// halaman, jadi sengaja dipisah dari HOMEPAGE_QUERY -- sebelumnya Header ikut menarik
+// seluruh data homepage (headline + semua kategori + semua artikelnya) cuma untuk
+// mengambil beberapa baris teks ticker.
+export const BREAKING_NEWS_QUERY = /* groq */ `
+  *[_type == "breakingNews" && isActive == true][0]{
+    items[]{
+      _key,
+      text,
+      "link": link->slug.current
+    }
+  }
+`
+
+// Kategori mengambil 7 artikel (bukan 6) supaya setelah artikel headline dibuang
+// di sisi halaman, jumlah yang tersisa tetap cukup untuk mengisi kolom.
 export const HOMEPAGE_QUERY = /* groq */ `{
   "headline": *[_type == "post" && isHeadline == true] | order(publishedAt desc)[0]{
     ${articleCardFields}
@@ -26,14 +51,8 @@ export const HOMEPAGE_QUERY = /* groq */ `{
   "categories": *[_type == "category"] | order(title asc){
     title,
     "slug": slug.current,
-    "posts": *[_type == "post" && references(^._id) && isHeadline != true] | order(publishedAt desc)[0...6]{
+    "posts": *[_type == "post" && references(^._id)] | order(publishedAt desc)[0...7]{
       ${articleCardFields}
-    }
-  },
-  "breakingNews": *[_type == "breakingNews" && isActive == true][0]{
-    items[]{
-      text,
-      "link": link->slug.current
     }
   }
 }`
@@ -53,6 +72,7 @@ export const POST_QUERY = /* groq */ `
     _id,
     title,
     publishedAt,
+    _updatedAt,
     excerpt,
     mainImage,
     body,
@@ -60,11 +80,11 @@ export const POST_QUERY = /* groq */ `
     twitterEmbed,
     category->{title, "slug": slug.current},
     author->{name, "slug": slug.current, image, bio},
-    tags[]->{title, "slug": slug.current},
+    "tags": array::compact(tags[]->{title, "slug": slug.current}),
     seo,
-    "relatedArticles": relatedArticles[]->{
+    "relatedArticles": array::compact(relatedArticles[]->{
       ${articleCardFields}
-    }
+    })
   }
 `
 
@@ -73,6 +93,18 @@ export const ALL_POST_SLUGS_QUERY = /* groq */ `
   *[_type == "post" && defined(slug.current)]{
     "slug": slug.current,
     "updatedAt": _updatedAt
+  }
+`
+
+export const ALL_TAG_SLUGS_QUERY = /* groq */ `
+  *[_type == "tag" && defined(slug.current)]{
+    "slug": slug.current
+  }
+`
+
+export const ALL_AUTHOR_SLUGS_QUERY = /* groq */ `
+  *[_type == "author" && defined(slug.current)]{
+    "slug": slug.current
   }
 `
 

@@ -1,5 +1,6 @@
 import {NextRequest, NextResponse} from 'next/server'
 import {callClaude} from '@/lib/anthropic'
+import {guardAiRequest, capText} from '@/lib/api-guard'
 
 // Dipanggil dari Studio (custom document action "Perbaiki dengan AI").
 // Menerima isi artikel apa adanya, minta Claude kasih SARAN perbaikan --
@@ -7,8 +8,14 @@ import {callClaude} from '@/lib/anthropic'
 // bagian mana yang mau dipakai, supaya tulisan tetap terasa "manusiawi"
 // dan editor tidak kehilangan kendali atas naskahnya sendiri.
 export async function POST(req: NextRequest) {
+  const blocked = guardAiRequest(req)
+  if (blocked) return NextResponse.json({message: blocked.message}, {status: blocked.status})
+
   try {
-    const {title, excerpt, bodyText} = await req.json()
+    const raw = await req.json()
+    const title = capText(raw?.title, 300)
+    const excerpt = capText(raw?.excerpt, 1000)
+    const bodyText = capText(raw?.bodyText)
 
     if (!bodyText) {
       return NextResponse.json({message: 'Isi artikel (body) kosong, tidak ada yang bisa dianalisis'}, {status: 400})

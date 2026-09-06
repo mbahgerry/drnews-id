@@ -1,12 +1,14 @@
 import type {Metadata} from 'next'
 import {client} from '@/lib/sanity'
 import {SEARCH_POSTS_QUERY} from '@/lib/queries'
-import {SITE_NAME} from '@/lib/constants'
 import ArticleCard from '@/components/ui/ArticleCard'
 import type {ArticleCard as ArticleCardType} from '@/types'
 
+// Halaman hasil pencarian sengaja di-noindex: isinya berubah-ubah mengikuti query
+// dan tidak punya nilai SEO sendiri (malah berpotensi dianggap thin content oleh Google).
 export const metadata: Metadata = {
-  title: `Pencarian — ${SITE_NAME}`,
+  title: 'Pencarian',
+  robots: {index: false, follow: true},
 }
 
 // Pencarian pakai operator GROQ `match` (full-text sederhana, dengan wildcard `*`)

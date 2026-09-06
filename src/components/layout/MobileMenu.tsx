@@ -14,8 +14,11 @@ export default function MobileMenu({categories}: {categories: Category[]}) {
   return (
     <div className="md:hidden">
       <button
+        type="button"
         onClick={() => setOpen(!open)}
-        aria-label="Buka menu"
+        aria-label={open ? 'Tutup menu' : 'Buka menu'}
+        aria-expanded={open}
+        aria-controls="mobile-menu"
         className="p-2"
       >
         <div className="w-6 h-0.5 bg-black mb-1.5" />
@@ -24,7 +27,10 @@ export default function MobileMenu({categories}: {categories: Category[]}) {
       </button>
 
       {open && (
-        <nav className="absolute left-0 right-0 bg-white border-b border-gray-200 px-4 py-4 flex flex-col gap-3 z-50">
+        <nav
+          id="mobile-menu"
+          className="absolute left-0 right-0 top-full bg-white border-b border-gray-200 px-4 py-4 flex flex-col gap-3 z-50"
+        >
           {categories.map((cat) => (
             <Link
               key={cat.slug}

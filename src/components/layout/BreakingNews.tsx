@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-type Item = {text: string; link?: string}
+type Item = {_key?: string; text: string; link?: string}
 
 export default function BreakingNews({items}: {items: Item[]}) {
   if (!items || items.length === 0) return null
@@ -12,13 +12,16 @@ export default function BreakingNews({items}: {items: Item[]}) {
           Breaking
         </span>
         <div className="flex gap-8 text-sm font-medium overflow-x-auto whitespace-nowrap">
+          {/* key memakai _key dari Sanity (stabil per item) -- kalau editor menyisipkan
+              item baru di tengah daftar, index array akan menggeser semua key sesudahnya
+              dan React salah mencocokkan elemen lama dengan konten baru. */}
           {items.map((item, i) =>
             item.link ? (
-              <Link key={i} href={`/artikel/${item.link}`} className="hover:underline">
+              <Link key={item._key || i} href={`/artikel/${item.link}`} className="hover:underline">
                 {item.text}
               </Link>
             ) : (
-              <span key={i}>{item.text}</span>
+              <span key={item._key || i}>{item.text}</span>
             ),
           )}
         </div>

@@ -1,0 +1,36 @@
+# PENTING -- KEAMANAN:
+# Tanpa file ini, perintah `COPY . .` di docker/Dockerfile ikut menyalin .env.local
+# (berisi ANTHROPIC_API_KEY dan token Sanity ASLI) ke dalam layer image builder.
+# Meskipun stage `runner` tidak menyalinnya lagi, layer builder tetap ada di mesin
+# dan ikut terbawa kalau image itu pernah di-push atau di-inspect (`docker history`).
+.env
+.env.*
+!.env.local.example
+!.env.production.example
+
+# Dependency & hasil build -- di-install/di-build ulang di dalam container.
+# Menyalin node_modules dari host juga berisiko: binary native (misal sharp) yang
+# dikompilasi untuk Windows tidak akan jalan di image Alpine Linux.
+node_modules
+.next
+out
+build
+
+# Metadata & file kerja yang tidak dibutuhkan saat build
+.git
+.gitignore
+.dockerignore
+*.log
+npm-debug.log*
+.DS_Store
+*.pem
+*.tsbuildinfo
+.vscode
+.idea
+
+# Dokumentasi & script operasional -- tidak dipakai `next build`
+README.md
+PATCH-README.md
+docs
+scripts
+nginx

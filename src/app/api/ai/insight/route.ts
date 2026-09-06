@@ -1,13 +1,20 @@
 import {NextRequest, NextResponse} from 'next/server'
 import {callClaude} from '@/lib/anthropic'
+import {guardAiRequest, capText} from '@/lib/api-guard'
 
 // Dipanggil dari Studio (custom document action "Buat Insight AI").
 // Menghasilkan SATU kalimat singkat yang akan tampil di section "Berita dan
 // Wawasan yang Sedang Tren" di homepage -- bukan ringkasan artikel, tapi lebih
 // ke "kenapa ini penting/menarik bagi pembaca", gaya penulisan yang mengundang klik.
 export async function POST(req: NextRequest) {
+  const blocked = guardAiRequest(req)
+  if (blocked) return NextResponse.json({message: blocked.message}, {status: blocked.status})
+
   try {
-    const {title, excerpt, bodyText} = await req.json()
+    const raw = await req.json()
+    const title = capText(raw?.title, 300)
+    const excerpt = capText(raw?.excerpt, 1000)
+    const bodyText = capText(raw?.bodyText)
 
     if (!title) {
       return NextResponse.json({message: 'Judul artikel kosong'}, {status: 400})
@@ -22,7 +29,7 @@ tanpa tanda kutip, tanpa penjelasan tambahan.`
 
     const userMessage = `Judul: ${title}
 Ringkasan: ${excerpt || '(tanpa ringkasan)'}
-Isi artikel (potongan awal): ${(bodyText || '').slice(0, 1000)}`
+Isi artikel (potongan awal): ${bodyText.slice(0, 1000)}`
 
     const insight = await callClaude(system, userMessage, 100)
 

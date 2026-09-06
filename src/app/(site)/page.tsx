@@ -11,14 +11,25 @@ import type {ArticleCard, CategoryGroup} from '@/types'
 type HomepageData = {
   headline: ArticleCard | null
   categories: CategoryGroup[]
-  breakingNews: {items: {text: string; link?: string}[]} | null
 }
 
 export const revalidate = 60
 
 export default async function HomePage() {
   const data: HomepageData = await client.fetch(HOMEPAGE_QUERY)
-  const {headline, categories} = data
+  const {headline} = data
+
+  // Artikel yang sedang tampil sebagai headline dibuang dari kolom kategori supaya
+  // tidak muncul dua kali di halaman yang sama. CATATAN: yang dibuang HANYA satu
+  // artikel headline yang benar-benar sedang tampil -- bukan semua artikel yang
+  // toggle `isHeadline`-nya aktif (versi sebelumnya membuang semuanya, sehingga
+  // artikel lama yang pernah dijadikan headline ikut hilang dari homepage).
+  const categories = data.categories
+    .map((cat) => ({
+      ...cat,
+      posts: (cat.posts || []).filter((p) => p._id !== headline?._id).slice(0, 6),
+    }))
+    .filter((cat) => cat.posts.length > 0)
 
   return (
     <>
@@ -35,14 +46,12 @@ export default async function HomePage() {
             nempel sticky di kanan -- meniru pola sidebar ala id.mashable.com */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
           <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-10">
-            {categories
-              .filter((cat) => cat.posts.length > 0)
-              .map((cat) => (
-                <CategoryColumn key={cat.slug} category={cat} />
-              ))}
+            {categories.map((cat) => (
+              <CategoryColumn key={cat.slug} category={cat} />
+            ))}
           </div>
           <aside className="lg:col-span-1">
-            <div className="lg:sticky lg:top-8">
+            <div className="lg:sticky lg:top-24">
               <PopularSidebar />
             </div>
           </aside>

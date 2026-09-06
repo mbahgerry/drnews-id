@@ -16,8 +16,9 @@ export async function generateMetadata({params}: {params: Promise<{slug: string}
   const data: Data = await client.fetch(CATEGORY_POSTS_QUERY, {slug})
   if (!data.category) return {}
   return {
-    title: `${data.category.title} — ${SITE_NAME}`,
+    title: data.category.title,
     description: `Kumpulan berita kategori ${data.category.title} di ${SITE_NAME}`,
+    alternates: {canonical: `/kategori/${slug}`},
   }
 }
 

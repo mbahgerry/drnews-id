@@ -1,0 +1,24 @@
+# Semua file teks disimpan di repository dengan akhiran baris LF.
+#
+# KENAPA PENTING: Mbah bekerja di Windows (CRLF), tapi aplikasinya dijalankan di
+# container Alpine Linux. Kalau scripts/deploy.sh sampai ikut tersimpan dengan CRLF,
+# Linux akan menolaknya dengan error yang membingungkan:
+#   /bin/bash^M: bad interpreter: No such file or directory
+# Aturan `eol=lf` di bawah memastikan hal itu tidak pernah terjadi, tanpa Mbah perlu
+# mengubah setelan editor atau `core.autocrlf` di tiap komputer.
+* text=auto eol=lf
+
+# Script shell & file konfigurasi server WAJIB LF -- ini yang paling berisiko.
+*.sh        text eol=lf
+*.mjs       text eol=lf
+nginx/*.conf text eol=lf
+docker/Dockerfile text eol=lf
+
+# File biner -- jangan pernah diutak-atik akhiran barisnya (bisa merusak file).
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary

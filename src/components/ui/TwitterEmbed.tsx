@@ -19,7 +19,13 @@ export default function TwitterEmbed({url}: {url: string}) {
   return (
     <>
       <blockquote className="twitter-tweet">
-        <a href={url}></a>
+        {/* Teks link diisi (bukan <a> kosong seperti sebelumnya) supaya kalau script
+            widget X/Twitter gagal dimuat -- diblokir adblock, jaringan lambat, atau
+            tweet-nya dihapus -- pembaca tetap melihat tautan yang bisa diklik,
+            bukan blok kosong tanpa penjelasan. */}
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          Lihat postingan di X (Twitter)
+        </a>
       </blockquote>
       <Script
         src="https://platform.twitter.com/widgets.js"
