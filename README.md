@@ -211,3 +211,36 @@ Semuanya masih bisa diambil kembali dari commit baseline (`git show <commit>:<pa
 Penjelasan yang tadinya "dititipkan" di `MetaTags.tsx`/`OpenGraph.tsx` sudah ada di
 komentar `src/lib/seo.ts`, dan pengganti `article-content.css` adalah
 `src/components/ui/PortableTextBody.tsx`.
+
+
+---
+
+# Membuat Tag Langsung dari Halaman Artikel
+
+Sebelumnya field **Tags** di artikel hanya bisa MEMILIH tag yang sudah ada. Kalau
+editor butuh tag baru, dia harus keluar dari artikel, buka menu "Tag", bikin dokumen
+baru, isi judul, klik "Generate" untuk slug, simpan, lalu kembali lagi ke artikel.
+Untuk kerja redaksi yang mengejar waktu, itu terlalu banyak langkah.
+
+Sekarang field Tags memakai input kustom (`src/sanity/components/TagsInput.tsx`):
+
+1. Ketik nama tag di kotaknya.
+2. Kalau tag itu **sudah ada**, dia muncul di daftar — tinggal klik atau tekan Enter.
+3. Kalau **belum ada**, muncul tombol **"+ Buat tag baru: ..."**. Klik tombolnya
+   (atau tekan Enter) — dokumen `tag` dibuat otomatis lengkap dengan slug-nya, lalu
+   langsung menempel ke artikel.
+4. Tag yang sudah menempel tampil sebagai kotak kecil, klik ✕ untuk melepasnya.
+
+Beberapa hal yang sudah diperhitungkan:
+
+- **Tidak akan bikin tag kembar.** Sebelum membuat, sistem mengecek ulang ke database
+  (bukan cuma ke daftar di layar) apakah sudah ada tag dengan slug atau judul yang sama
+  — termasuk kalau editor lain baru membuatnya beberapa detik sebelumnya. Kalau ada,
+  yang lama yang dipakai.
+- **Slug dibuat dengan aturan yang sama** dengan `scripts/migrate-string-tags.mjs`,
+  jadi tag dari Studio dan dari script migrasi bentuknya konsisten.
+- **Tag dibuat langsung sebagai dokumen terbit** (bukan draft), supaya referensi dari
+  artikel tidak memblokir tombol Publish.
+- **Tautan tag tidak akan rusak.** GROQ di `src/lib/queries.ts` sekarang membuang tag
+  yang tidak punya slug (`[defined(slug)]`) — sebelumnya tag semacam itu lolos dan
+  menghasilkan tautan `/tag/undefined`.

@@ -9,6 +9,11 @@
 // referensi ke dokumen `tag`). Kalau `null` itu dibiarkan lolos ke komponen React,
 // build langsung gagal (`Cannot read properties of null`). `array::compact()` membuang
 // elemen null tersebut di sisi server, jadi frontend selalu menerima array yang bersih.
+//
+// Filter tambahan `[defined(slug)]` menutup celah kedua: `array::compact()` cuma membuang
+// elemen yang seluruhnya null, BUKAN objek yang slug-nya kosong. Dokumen tag/artikel tanpa
+// slug akan lolos sebagai `{title: "...", slug: null}` dan menghasilkan tautan rusak
+// `/tag/undefined`. Dengan filter ini, yang tidak punya slug ikut dibuang.
 
 const articleCardFields = /* groq */ `
   _id,
@@ -80,11 +85,11 @@ export const POST_QUERY = /* groq */ `
     twitterEmbed,
     category->{title, "slug": slug.current},
     author->{name, "slug": slug.current, image, bio},
-    "tags": array::compact(tags[]->{title, "slug": slug.current}),
+    "tags": array::compact(tags[]->{title, "slug": slug.current})[defined(slug)],
     seo,
     "relatedArticles": array::compact(relatedArticles[]->{
       ${articleCardFields}
-    })
+    })[defined(slug)]
   }
 `
 

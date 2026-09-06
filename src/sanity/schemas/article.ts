@@ -1,4 +1,5 @@
 import {defineField, defineType} from 'sanity'
+import {TagsInput} from '../components/TagsInput'
 
 // PENTING: name tetap 'post' (bukan 'article') supaya seluruh artikel yang sudah
 // Mbah input sebelumnya di Studio lama tetap terbaca. Nama file boleh 'article.ts'
@@ -76,6 +77,12 @@ export const article = defineType({
       type: 'array',
       group: 'content',
       of: [{type: 'reference', to: [{type: 'tag'}]}],
+      description:
+        'Ketik nama tag. Kalau sudah ada, pilih dari daftar yang muncul. Kalau belum ada, klik "Buat tag baru" (atau tekan Enter) -- dokumen tag-nya dibuat otomatis lengkap dengan slug.',
+      // Input bawaan Sanity hanya bisa MEMILIH tag yang sudah ada; membuat tag baru
+      // berarti keluar dulu ke menu Tag. TagsInput menggabungkan keduanya jadi satu
+      // kotak ketik. Lihat src/sanity/components/TagsInput.tsx.
+      components: {input: TagsInput},
     }),
     defineField({
       name: 'publishedAt',

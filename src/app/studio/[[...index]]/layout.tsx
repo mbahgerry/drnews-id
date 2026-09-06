@@ -1,5 +1,8 @@
+// Judul cukup 'Studio' saja -- suffix nama situs sudah ditambahkan otomatis oleh
+// title.template di src/app/layout.tsx. Sebelumnya ditulis lengkap di sini sehingga
+// judul tab jadi dobel: "Dataradio.id — Studio — Dataradio.id".
 export const metadata = {
-  title: 'Dataradio.id — Studio',
+  title: 'Studio',
   robots: {index: false, follow: false},
 }
 
