@@ -1,0 +1,33 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  /* CATATAN PENTING: --font-serif SENGAJA diarahkan ke font sans (Geist), BUKAN font
+     serif sungguhan. Ini trik supaya semua class Tailwind `font-serif` yang sudah
+     dipakai di puluhan komponen (ArticleCard, Header, judul artikel, dst) otomatis
+     berubah jadi bold sans-serif ala Mashable TANPA perlu edit satu-satu file --
+     cukup ganti satu baris ini. */
+  --font-serif: var(--font-geist-sans);
+
+  /* Warna brand resmi dataradio.id, diambil langsung dari logo DR News asli
+     (#0257B2) -- BUKAN merah seperti asumsi desain sebelumnya. */
+  --color-brand: #0257b2;
+  --color-brand-dark: #013d80;
+  --color-brand-light: #6ba6e8;
+  --color-ink: #0b1220; /* untuk section gelap ala Mashable */
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}

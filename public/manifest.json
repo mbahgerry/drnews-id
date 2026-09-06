@@ -1,0 +1,10 @@
+{
+  "name": "Dataradio.id",
+  "short_name": "Dataradio",
+  "description": "Portal berita terkini seputar Indonesia dan dunia.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#B91C1C",
+  "icons": []
+}
