@@ -21,22 +21,22 @@ export default function LocalSpotlight({
   const moreHref = href || `/kategori/${category.slug}`
 
   return (
-    <section className="mb-12 pb-10 border-b border-slate-200">
-      <div className="flex flex-wrap items-end justify-between gap-4 pb-3.5 mb-6 border-b-2 border-brand">
+    <section className="mb-8 pb-8 sm:mb-12 sm:pb-10 border-b border-slate-200">
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-3 mb-5 sm:mb-6 border-b-2 border-brand">
         <div className="flex items-center gap-3">
           <span className="inline-block w-1.5 h-8 bg-brand rounded-xs shrink-0" aria-hidden="true" />
           <div>
             <p className="text-[11px] font-bold uppercase tracking-widest text-brand">
               Fokus Lokal
             </p>
-            <h2 className="font-serif text-2xl font-black tracking-tight text-ink leading-tight">
+            <h2 className="font-serif text-xl sm:text-2xl font-black tracking-tight text-ink leading-tight">
               {category.title}
             </h2>
           </div>
         </div>
         <Link
           href={moreHref}
-          className="text-xs font-bold uppercase tracking-wide text-brand hover:underline shrink-0"
+          className="text-xs font-bold uppercase tracking-wide text-brand hover:underline py-2 -my-2 shrink-0"
         >
           Semua Berita Depok →
         </Link>

@@ -17,13 +17,13 @@ export default function CategoryColumn({category}: {category: CategoryGroup}) {
       <div className="flex items-center justify-between pb-2.5 mb-4 border-b-2 border-ink">
         <div className="flex items-center gap-2 min-w-0">
           <span className="inline-block w-1.5 h-4 bg-brand rounded-xs shrink-0" aria-hidden="true" />
-          <h2 className="font-serif text-lg font-black uppercase tracking-wide text-ink truncate">
+          <h2 className="font-serif text-base sm:text-lg font-black uppercase tracking-wide text-ink truncate">
             {category.title}
           </h2>
         </div>
         <Link
           href={`/kategori/${category.slug}`}
-          className="text-xs font-bold uppercase tracking-wide text-brand hover:underline shrink-0"
+          className="text-xs font-bold uppercase tracking-wide text-brand hover:underline py-2 -my-2 pl-2 shrink-0"
         >
           Semua →
         </Link>

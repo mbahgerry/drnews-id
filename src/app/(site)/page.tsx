@@ -122,7 +122,7 @@ export default async function HomePage() {
       <HeroSection headline={mainStory} topStories={latestPosts} />
       <TrendingStrip posts={highlightPosts} excludeIds={Array.from(shownIds)} />
 
-      <main className="max-w-6xl mx-auto px-4 py-10">
+      <main className="max-w-6xl mx-auto px-4 py-7 sm:py-10">
         {localPosts.length > 0 && (
           <LocalSpotlight
             category={{
@@ -158,7 +158,7 @@ export default async function HomePage() {
                   </div>
                   <Link
                     href="/artikel"
-                    className="text-xs font-bold uppercase tracking-wide text-brand hover:underline"
+                    className="text-xs font-bold uppercase tracking-wide text-brand hover:underline py-2 -my-2 pl-2"
                   >
                     Arsip Lengkap →
                   </Link>
@@ -228,7 +228,7 @@ export default async function HomePage() {
                     <Link
                       key={cat.slug}
                       href={`/kategori/${cat.slug}`}
-                      className="text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-brand hover:text-white px-3 py-1.5 rounded-full transition-colors"
+                      className="text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-brand hover:text-white px-3.5 py-2 rounded-full transition-colors"
                     >
                       {cat.title}
                     </Link>

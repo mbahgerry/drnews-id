@@ -19,35 +19,49 @@ export default function MobileMenu({categories}: {categories: Category[]}) {
         aria-label={open ? 'Tutup menu' : 'Buka menu'}
         aria-expanded={open}
         aria-controls="mobile-menu"
-        className="p-2"
+        className="w-11 h-11 inline-flex flex-col items-center justify-center rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
       >
-        <div className="w-6 h-0.5 bg-black mb-1.5" />
-        <div className="w-6 h-0.5 bg-black mb-1.5" />
-        <div className="w-6 h-0.5 bg-black" />
+        <div className={`w-5 h-0.5 bg-ink transition-transform ${open ? 'rotate-45 translate-y-1' : 'mb-1.5'}`} />
+        <div className={`w-5 h-0.5 bg-ink transition-opacity ${open ? 'opacity-0' : 'mb-1.5'}`} />
+        <div className={`w-5 h-0.5 bg-ink transition-transform ${open ? '-rotate-45 -translate-y-1' : ''}`} />
       </button>
 
       {open && (
         <nav
           id="mobile-menu"
-          className="absolute left-0 right-0 top-full max-h-[75vh] overflow-y-auto bg-white border-b border-gray-200 px-4 py-4 flex flex-col gap-3 z-50 shadow-md"
+          className="absolute left-0 right-0 top-full max-h-[75vh] overflow-y-auto bg-white border-b border-slate-200 px-4 py-4 z-50 shadow-xl"
         >
-          {categories.map((cat) => (
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2.5">
+            Semua Rubrik
+          </p>
+          <div className="grid grid-cols-2 gap-1.5 mb-4">
+            {categories.map((cat) => (
+              <Link
+                key={cat.slug}
+                href={`/kategori/${cat.slug}`}
+                onClick={() => setOpen(false)}
+                className="min-h-10 px-3 py-2 rounded-lg bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-800 hover:bg-brand hover:text-white flex items-center transition-colors truncate"
+              >
+                {cat.title}
+              </Link>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-200">
             <Link
-              key={cat.slug}
-              href={`/kategori/${cat.slug}`}
+              href="/cari"
               onClick={() => setOpen(false)}
-              className="text-sm font-semibold uppercase tracking-wide"
+              className="min-h-10 rounded-lg bg-brand text-white text-xs font-bold uppercase tracking-wide flex items-center justify-center"
             >
-              {cat.title}
+              Cari Berita
             </Link>
-          ))}
-          <Link
-            href="/cari"
-            onClick={() => setOpen(false)}
-            className="text-sm font-semibold uppercase tracking-wide text-brand pt-2 border-t border-gray-100"
-          >
-            Cari
-          </Link>
+            <Link
+              href="/artikel"
+              onClick={() => setOpen(false)}
+              className="min-h-10 rounded-lg border border-slate-200 text-slate-700 text-xs font-bold uppercase tracking-wide flex items-center justify-center"
+            >
+              Indeks Artikel
+            </Link>
+          </div>
         </nav>
       )}
     </div>

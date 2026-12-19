@@ -8,7 +8,7 @@ import {prisma} from '@/lib/prisma'
 import {imageUrl} from '@/lib/sanity'
 import {buildMetadata} from '@/lib/seo'
 import {formatDate} from '@/lib/utils'
-import {estimateHtmlReadingTime, sanitizeArticleHtml} from '@/lib/content'
+import {estimateHtmlReadingTime, sanitizeArticleHtml, stripHtml} from '@/lib/content'
 import ShareButtons, {FloatingShareBar} from '@/components/ui/ShareButtons'
 import RelatedArticles from '@/components/ui/RelatedArticles'
 import TwitterEmbed from '@/components/ui/TwitterEmbed'
@@ -59,12 +59,26 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
   const authorAvatar = imageUrl(post.author?.image, 96, 96)
   const youtubeUrl = post.videoEmbed ? getYoutubeEmbedUrl(post.videoEmbed) : null
 
+  // Bersihkan prefix "Dataradio.id|" & hindari menampilkan ringkasan yang sama persis
+  // dengan paragraf pembuka isi berita (umum terjadi pada artikel impor WordPress),
+  // supaya di HP pembaca tidak membaca paragraf yang sama 2x dan foto langsung terlihat.
+  const cleanedExcerpt = (post.excerpt || '')
+    .replace(/^(?:dataradio\.id|dr\s*news)\s*[|–—:-]\s*/i, '')
+    .trim()
+  const bodyPlainStart = stripHtml(post.contentHtml || '')
+    .replace(/^(?:dataradio\.id|dr\s*news)\s*[|–—:-]\s*/i, '')
+    .trim()
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 48)
+  const showExcerpt = Boolean(
+    cleanedExcerpt && (!bodyPlainStart || norm(cleanedExcerpt) !== norm(bodyPlainStart)),
+  )
+
   return (
     <>
       <FloatingShareBar title={post.title} />
-      <main className="max-w-3xl mx-auto pt-10 pb-24 lg:py-12 px-4">
+      <main className="max-w-3xl mx-auto pt-5 pb-12 sm:pt-10 lg:py-12 px-4">
       {isDraft && (
-        <div className="mb-6 bg-yellow-100 border border-yellow-400 text-yellow-800 text-sm px-4 py-2 rounded-md flex items-center justify-between gap-4">
+        <div className="mb-5 bg-yellow-100 border border-yellow-400 text-yellow-800 text-sm px-4 py-2 rounded-md flex items-center justify-between gap-4">
           <span>Mode Preview Redaksi — Anda sedang melihat draft yang belum tayang.</span>
           <Link href={`/admin/artikel/${post._id}`} className="font-semibold underline shrink-0">
             Edit Artikel
@@ -84,24 +98,28 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
       {post.category && (
         <Link
           href={`/kategori/${post.category.slug}`}
-          className="text-sm text-brand font-bold uppercase tracking-wide hover:underline"
+          className="inline-block bg-brand text-white text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-sm hover:bg-brand-dark transition-colors"
         >
           {post.category.title}
         </Link>
       )}
-      <h1 className="font-serif text-4xl md:text-5xl font-black leading-[1.08] tracking-tight mt-3 mb-4">
+      <h1 className="font-serif text-[24px] sm:text-3xl md:text-[42px] font-black leading-[1.2] md:leading-[1.1] tracking-tight text-ink mt-2.5 mb-3 sm:mb-4">
         {post.title}
       </h1>
-      {post.excerpt && <p className="text-lg md:text-xl text-gray-600 mb-6">{post.excerpt}</p>}
+      {showExcerpt && (
+        <p className="text-[15px] sm:text-lg text-slate-600 leading-relaxed mb-4 sm:mb-6">
+          {cleanedExcerpt}
+        </p>
+      )}
 
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-gray-200">
-        <p className="text-sm text-gray-500">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 sm:pb-6 mb-5 sm:mb-8 border-b border-slate-200">
+        <p className="text-xs sm:text-sm text-slate-500">
           {post.author ? (
             <>
               Oleh{' '}
               <Link
                 href={`/penulis/${post.author.slug}`}
-                className="font-semibold text-gray-800 hover:text-brand"
+                className="font-semibold text-slate-800 hover:text-brand"
               >
                 {post.author.name}
               </Link>{' '}
@@ -110,23 +128,28 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
           ) : null}
           {formatDate(post.publishedAt)} · {readingTime} menit baca
         </p>
-        <ShareButtons title={post.title} />
+        {/* Di mobile tombol share sudah tersedia di FloatingShareBar bawah agar tidak duplikat */}
+        <div className="hidden lg:block">
+          <ShareButtons title={post.title} />
+        </div>
       </div>
 
       {heroImage && (
-        <Image
-          src={heroImage}
-          alt={post.mainImage?.alt || post.title}
-          width={1600}
-          height={900}
-          sizes="(max-width: 768px) 100vw, 768px"
-          className="mb-8 w-full h-auto"
-          priority
-        />
+        <figure className="-mx-4 sm:mx-0 mb-6 sm:mb-8 sm:rounded-xl overflow-hidden bg-slate-100 sm:ring-1 sm:ring-black/5">
+          <Image
+            src={heroImage}
+            alt={post.mainImage?.alt || post.title}
+            width={1600}
+            height={900}
+            sizes="(max-width: 768px) 100vw, 768px"
+            className="w-full h-auto"
+            priority
+          />
+        </figure>
       )}
 
       <div
-        className="prose prose-lg max-w-none prose-headings:font-serif prose-headings:font-bold prose-a:text-brand"
+        className="prose prose-base sm:prose-lg max-w-none prose-p:leading-[1.78] prose-img:rounded-xl prose-headings:font-serif prose-headings:font-bold prose-a:text-brand"
         dangerouslySetInnerHTML={{__html: sanitizeArticleHtml(post.contentHtml)}}
       />
 

@@ -140,9 +140,24 @@ export default function ShareButtons({title}: {title: string}) {
 
 // Tombol bagikan sticky mengambang:
 // - Desktop (lg+): dock vertikal mengambang di tepi kiri layar (tengah vertikal)
-// - Mobile/Tablet (<lg): bar kapsul mengambang di bagian bawah layar
+// - Mobile/Tablet (<lg): bar kapsul mengambang di bawah layar, otomatis sembunyi
+//   saat mencapai footer agar tidak pernah menutupi teks copyright/tautan footer.
 export function FloatingShareBar({title}: {title: string}) {
   const {copied, canNativeShare, handleCopy, handleNativeShare, links} = useShareState(title)
+  const [hideOnFooter, setHideOnFooter] = useState(false)
+
+  useEffect(() => {
+    const footer = document.getElementById('site-footer')
+    if (!footer || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setHideOnFooter(entries.some((entry) => entry.isIntersecting))
+      },
+      {threshold: 0.05},
+    )
+    observer.observe(footer)
+    return () => observer.disconnect()
+  }, [])
 
   const iconBtnBase =
     'w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer'
@@ -226,10 +241,12 @@ export function FloatingShareBar({title}: {title: string}) {
         </div>
       </aside>
 
-      {/* Mobile & Tablet: Floating Bottom Pill Bar */}
+      {/* Mobile & Tablet: Floating Bottom Pill Bar (otomatis menepi saat masuk footer) */}
       <aside
         aria-label="Bagikan artikel ke media sosial"
-        className="lg:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-xl shadow-slate-900/15 rounded-full px-3 py-1.5"
+        className={`lg:hidden fixed bottom-[max(0.875rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-xl shadow-slate-900/15 rounded-full px-3 py-1.5 transition-all duration-200 ${
+          hideOnFooter ? 'translate-y-24 opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
+        }`}
       >
         <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 pl-1 pr-1.5">
           Bagikan

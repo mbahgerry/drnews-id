@@ -21,12 +21,12 @@ export default function HeroSection({
   const mainSrc = imageUrl(mainStory.mainImage, 1200, 750)
 
   return (
-    <section className="max-w-6xl mx-auto px-4 pt-7 pb-10">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Berita Utama (Kiri) */}
+    <section className="max-w-6xl mx-auto px-4 pt-0 sm:pt-7 pb-7 sm:pb-10">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-start">
+        {/* Berita Utama (Kiri) — foto full-bleed di mobile ala aplikasi berita modern */}
         <article className="lg:col-span-7 group">
           <Link href={`/artikel/${mainStory.slug}`} className="block">
-            <div className="relative w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 ring-1 ring-black/5">
+            <div className="relative -mx-4 sm:mx-0 aspect-[16/10] sm:rounded-xl overflow-hidden bg-slate-100 sm:ring-1 sm:ring-black/5">
               {mainSrc && (
                 <Image
                   src={mainSrc}
@@ -39,8 +39,8 @@ export default function HeroSection({
               )}
             </div>
 
-            <div className="pt-5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-2.5">
+            <div className="pt-3.5 sm:pt-5">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mb-2">
                 {mainStory.category && (
                   <span className="inline-block bg-brand text-white text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-sm">
                     {mainStory.category.title}
@@ -61,12 +61,12 @@ export default function HeroSection({
                 )}
               </div>
 
-              <h1 className="font-serif text-2xl sm:text-3xl lg:text-[34px] font-black leading-[1.15] tracking-[-0.02em] text-ink group-hover:text-brand transition-colors">
+              <h1 className="font-serif text-[22px] sm:text-3xl lg:text-[34px] font-black leading-[1.2] lg:leading-[1.15] tracking-[-0.02em] text-ink group-hover:text-brand transition-colors">
                 {mainStory.title}
               </h1>
 
               {mainStory.excerpt && (
-                <p className="mt-3 text-slate-600 text-sm sm:text-[15px] leading-relaxed line-clamp-3">
+                <p className="mt-2 sm:mt-3 text-slate-600 text-[13.5px] sm:text-[15px] leading-relaxed line-clamp-2 sm:line-clamp-3">
                   {mainStory.excerpt}
                 </p>
               )}
@@ -77,7 +77,7 @@ export default function HeroSection({
         {/* Berita Terbaru (Kanan) */}
         {sideStories.length > 0 && (
           <div className="lg:col-span-5 lg:border-l lg:border-slate-200 lg:pl-7">
-            <div className="flex items-center justify-between pb-3 mb-4 border-b-2 border-ink">
+            <div className="flex items-center justify-between pb-2.5 mb-3.5 border-b-2 border-ink">
               <div className="flex items-center gap-2">
                 <span className="inline-block w-1.5 h-4 bg-brand rounded-xs" aria-hidden="true" />
                 <h2 className="font-serif text-base font-black uppercase tracking-wide text-ink">
@@ -86,7 +86,7 @@ export default function HeroSection({
               </div>
               <Link
                 href="/artikel"
-                className="text-xs font-bold uppercase tracking-wide text-brand hover:underline"
+                className="text-xs font-bold uppercase tracking-wide text-brand hover:underline py-2 -my-2 pl-2"
               >
                 Lihat Semua →
               </Link>
