@@ -3,7 +3,7 @@ import {ArticleStatus} from '@prisma/client'
 import {z} from 'zod'
 import {revalidatePath} from 'next/cache'
 import {prisma} from '@/lib/prisma'
-import {getCurrentUser} from '@/lib/auth'
+import {canPublish, getCurrentUser} from '@/lib/auth'
 import {sanitizeArticleHtml, toSlug} from '@/lib/content'
 
 const articleSchema = z.object({
@@ -32,7 +32,17 @@ export async function GET() {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({message: 'Unauthorized'}, {status: 401})
 
+  const where = canPublish(user)
+    ? {}
+    : {
+        OR: [
+          {createdById: user.id},
+          ...(user.authorId ? [{authorId: user.authorId}] : []),
+        ],
+      }
+
   const articles = await prisma.article.findMany({
+    where,
     orderBy: {updatedAt: 'desc'},
     include: {
       category: {select: {id: true, title: true, slug: true}},
@@ -74,12 +84,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({message: 'Slug sudah dipakai artikel lain'}, {status: 409})
   }
 
+  const isPublisher = canPublish(user)
+  const finalStatus: ArticleStatus = isPublisher ? (data.status as ArticleStatus) : ArticleStatus.DRAFT
+  const finalIsHeadline = isPublisher ? data.isHeadline : false
+  const finalIsTrending = isPublisher ? data.isTrending : false
+  const finalAuthorId = isPublisher ? data.authorId || null : user.authorId || data.authorId || null
+
   const publishedAt =
-    data.status === 'PUBLISHED'
+    finalStatus === ArticleStatus.PUBLISHED
       ? data.publishedAt
         ? new Date(data.publishedAt)
         : new Date()
-      : data.publishedAt
+      : isPublisher && data.publishedAt
         ? new Date(data.publishedAt)
         : null
 
@@ -91,9 +107,9 @@ export async function POST(req: NextRequest) {
       contentHtml: sanitizeArticleHtml(data.contentHtml),
       mainImageUrl: data.mainImageUrl?.trim() || null,
       mainImageAlt: data.mainImageAlt?.trim() || null,
-      status: data.status as ArticleStatus,
-      isHeadline: data.isHeadline,
-      isTrending: data.isTrending,
+      status: finalStatus,
+      isHeadline: finalIsHeadline,
+      isTrending: finalIsTrending,
       aiInsight: data.aiInsight?.trim() || null,
       videoEmbed: data.videoEmbed?.trim() || null,
       twitterEmbed: data.twitterEmbed?.trim() || null,
@@ -102,7 +118,8 @@ export async function POST(req: NextRequest) {
       noIndex: data.noIndex,
       publishedAt,
       categoryId: data.categoryId || null,
-      authorId: data.authorId || null,
+      authorId: finalAuthorId,
+      createdById: user.id,
       tags: data.tagIds.length > 0 ? {connect: data.tagIds.map((id) => ({id}))} : undefined,
     },
   })

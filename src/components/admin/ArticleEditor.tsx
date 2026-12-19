@@ -44,11 +44,15 @@ export default function ArticleEditor({
   categories,
   authors,
   initialTags,
+  canPublish = true,
+  lockedAuthorId = null,
 }: {
   initial?: Partial<EditableArticle>
   categories: Option[]
   authors: Option[]
   initialTags: Option[]
+  canPublish?: boolean
+  lockedAuthorId?: string | null
 }) {
   const router = useRouter()
   const isEdit = Boolean(initial?.id)
@@ -497,53 +501,67 @@ export default function ArticleEditor({
         <div className="lg:col-span-4 space-y-5">
           {/* Kartu Publikasi */}
           <div className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 shadow-2xs">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                Status Tayang
-              </label>
-              <select
-                value={form.status}
-                onChange={(e) => update('status', e.target.value as 'DRAFT' | 'PUBLISHED')}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold focus:outline-none focus:border-brand"
-              >
-                <option value="DRAFT">Draft (Belum Tayang)</option>
-                <option value="PUBLISHED">Published (Tayang di Situs)</option>
-              </select>
-            </div>
+            {canPublish ? (
+              <>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                    Status Tayang
+                  </label>
+                  <select
+                    value={form.status}
+                    onChange={(e) => update('status', e.target.value as 'DRAFT' | 'PUBLISHED')}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold focus:outline-none focus:border-brand"
+                  >
+                    <option value="DRAFT">Draft (Belum Tayang)</option>
+                    <option value="PUBLISHED">Published (Tayang di Situs)</option>
+                  </select>
+                </div>
 
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                Tanggal &amp; Jam Tayang
-              </label>
-              <input
-                type="datetime-local"
-                value={form.publishedAt}
-                onChange={(e) => update('publishedAt', e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-brand"
-              />
-              <p className="text-[11px] text-slate-400 mt-1">
-                Kosongkan untuk memakai waktu saat berita dipublikasikan.
-              </p>
-            </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                    Tanggal &amp; Jam Tayang
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={form.publishedAt}
+                    onChange={(e) => update('publishedAt', e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-brand"
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Kosongkan untuk memakai waktu saat berita dipublikasikan.
+                  </p>
+                </div>
 
-            <div className="space-y-2.5 pt-2 border-t border-slate-100">
-              <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.isHeadline}
-                  onChange={(e) => update('isHeadline', e.target.checked)}
-                />
-                Jadikan Headline Utama Beranda
-              </label>
-              <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.isTrending}
-                  onChange={(e) => update('isTrending', e.target.checked)}
-                />
-                Tampilkan di Wawasan &amp; Analisis
-              </label>
-            </div>
+                <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                  <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.isHeadline}
+                      onChange={(e) => update('isHeadline', e.target.checked)}
+                    />
+                    Jadikan Headline Utama Beranda
+                  </label>
+                  <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.isTrending}
+                      onChange={(e) => update('isTrending', e.target.checked)}
+                    />
+                    Tampilkan di Wawasan &amp; Analisis
+                  </label>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-lg bg-amber-50 border border-amber-200 p-3.5">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
+                  Status: Draft (Review Redaktur)
+                </p>
+                <p className="text-xs text-amber-700 mt-1 leading-relaxed">
+                  Naskah yang Anda simpan akan masuk antrean <strong>Draft</strong> untuk ditinjau
+                  dan diterbitkan oleh Redaktur atau Admin.
+                </p>
+              </div>
+            )}
 
             <div className="pt-2 flex flex-col gap-2">
               <button
@@ -551,7 +569,13 @@ export default function ArticleEditor({
                 disabled={saving}
                 className="w-full bg-brand hover:bg-brand-dark text-white font-bold py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 cursor-pointer"
               >
-                {saving ? 'Menyimpan...' : isEdit ? 'Simpan Perubahan' : 'Simpan Berita'}
+                {saving
+                  ? 'Menyimpan...'
+                  : !canPublish
+                    ? 'Simpan Draft untuk Review'
+                    : isEdit
+                      ? 'Simpan Perubahan'
+                      : 'Simpan Berita'}
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -718,9 +742,10 @@ export default function ArticleEditor({
                 Penulis / Wartawan
               </label>
               <select
-                value={form.authorId}
+                value={lockedAuthorId || form.authorId}
+                disabled={Boolean(lockedAuthorId)}
                 onChange={(e) => update('authorId', e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:border-brand"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:border-brand disabled:bg-slate-100 disabled:text-slate-600"
               >
                 <option value="">— Tanpa Penulis —</option>
                 {authors.map((a) => (
@@ -729,6 +754,11 @@ export default function ArticleEditor({
                   </option>
                 ))}
               </select>
+              {lockedAuthorId && (
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Otomatis tertaut ke profil penulis akun Anda.
+                </p>
+              )}
             </div>
 
             {/* Pemilih Tag dengan pencarian — aman untuk ribuan tag */}

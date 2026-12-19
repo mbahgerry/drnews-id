@@ -4,7 +4,21 @@ import Link from 'next/link'
 import {usePathname, useRouter} from 'next/navigation'
 import {useState} from 'react'
 
-export default function AdminNav({userName}: {userName: string}) {
+type Role = 'ADMIN' | 'EDITOR' | 'REPORTER'
+
+function roleBadge(role: Role) {
+  if (role === 'ADMIN') return {label: 'Admin', cls: 'bg-brand text-white'}
+  if (role === 'EDITOR') return {label: 'Redaktur', cls: 'bg-amber-500/20 text-amber-300 border border-amber-400/30'}
+  return {label: 'Wartawan', cls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}
+}
+
+export default function AdminNav({
+  userName,
+  userRole = 'ADMIN',
+}: {
+  userName: string
+  userRole?: Role
+}) {
   const pathname = usePathname()
   const router = useRouter()
   const [loggingOut, setLoggingOut] = useState(false)
@@ -16,21 +30,27 @@ export default function AdminNav({userName}: {userName: string}) {
     router.refresh()
   }
 
+  const canManage = userRole === 'ADMIN' || userRole === 'EDITOR'
+  const badge = roleBadge(userRole)
+
   const navItems = [
     {href: '/admin', label: 'Artikel'},
     {href: '/admin/artikel/baru', label: '+ Tulis Berita'},
-    {href: '/admin/taksonomi', label: 'Kategori & Breaking'},
-    {href: '/admin/redaksi', label: 'Penulis & Buletin'},
+    ...(canManage ? [{href: '/admin/taksonomi', label: 'Kategori & Breaking'}] : []),
+    ...(canManage
+      ? [{href: '/admin/redaksi', label: userRole === 'ADMIN' ? 'Tim & Akun' : 'Tim Penulis'}]
+      : []),
+    {href: '/admin/akun', label: 'Akun Saya'},
   ]
 
   return (
     <header className="bg-ink text-white border-b-2 border-brand sticky top-0 z-40 shadow-sm">
       <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
           <Link href="/admin" className="font-serif font-black tracking-tight text-lg flex items-center gap-2">
             <span>DR NEWS</span>
-            <span className="bg-brand text-white text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-sm">
-              Redaksi
+            <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-sm ${badge.cls}`}>
+              {badge.label}
             </span>
           </Link>
           <nav className="flex flex-wrap items-center gap-1 sm:gap-2 text-xs sm:text-sm font-semibold">

@@ -23,9 +23,11 @@ type SubscriberItem = {
 export default function RedaksiManager({
   authors,
   subscribers,
+  showSubscribers = true,
 }: {
   authors: AuthorItem[]
   subscribers: SubscriberItem[]
+  showSubscribers?: boolean
 }) {
   const router = useRouter()
 
@@ -311,7 +313,8 @@ export default function RedaksiManager({
         </div>
       </section>
 
-      {/* Bagian 2: Pelanggan Buletin Newsletter */}
+      {/* Bagian 2: Pelanggan Buletin Newsletter (khusus Admin) */}
+      {showSubscribers && (
       <section className="bg-white border border-slate-200/90 rounded-xl p-6 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div>
@@ -387,6 +390,7 @@ export default function RedaksiManager({
           </table>
         </div>
       </section>
+      )}
     </div>
   )
 }

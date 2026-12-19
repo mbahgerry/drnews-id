@@ -1,6 +1,6 @@
 import {notFound, redirect} from 'next/navigation'
 import {prisma} from '@/lib/prisma'
-import {getCurrentUser} from '@/lib/auth'
+import {canAccessArticle, canPublish, getCurrentUser} from '@/lib/auth'
 import AdminNav from '@/components/admin/AdminNav'
 import ArticleEditor from '@/components/admin/ArticleEditor'
 
@@ -14,6 +14,7 @@ export default async function EditArticlePage({
   const user = await getCurrentUser().catch(() => null)
   if (!user) redirect('/admin/login')
 
+  const isPublisher = canPublish(user)
   const {id} = await params
   const [article, categories, authors, tags] = await Promise.all([
     prisma.article.findUnique({
@@ -26,10 +27,13 @@ export default async function EditArticlePage({
   ])
 
   if (!article) notFound()
+  if (!canAccessArticle(user, article) || (!isPublisher && article.status === 'PUBLISHED')) {
+    redirect('/admin')
+  }
 
   return (
     <>
-      <AdminNav userName={user.name} />
+      <AdminNav userName={user.name} userRole={user.role} />
       <main className="max-w-6xl mx-auto px-4 py-8">
         <h1 className="font-serif text-3xl font-black tracking-tight text-ink mb-6">
           Edit Berita
@@ -60,6 +64,8 @@ export default async function EditArticlePage({
           categories={categories}
           authors={authors}
           initialTags={tags}
+          canPublish={isPublisher}
+          lockedAuthorId={!isPublisher ? user.authorId : null}
         />
       </main>
     </>

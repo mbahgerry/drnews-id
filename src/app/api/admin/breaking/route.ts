@@ -2,7 +2,7 @@ import {NextRequest, NextResponse} from 'next/server'
 import {z} from 'zod'
 import {revalidatePath} from 'next/cache'
 import {prisma} from '@/lib/prisma'
-import {getCurrentUser} from '@/lib/auth'
+import {canManageTaxonomy, getCurrentUser} from '@/lib/auth'
 
 const breakingSchema = z.object({
   text: z.string().min(4).max(200),
@@ -24,6 +24,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({message: 'Unauthorized'}, {status: 401})
+  if (!canManageTaxonomy(user)) return NextResponse.json({message: 'Forbidden'}, {status: 403})
 
   const parsed = breakingSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({message: 'Teks breaking news tidak valid'}, {status: 400})
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({message: 'Unauthorized'}, {status: 401})
+  if (!canManageTaxonomy(user)) return NextResponse.json({message: 'Forbidden'}, {status: 403})
 
   const id = req.nextUrl.searchParams.get('id')
   if (!id) return NextResponse.json({message: 'ID wajib diisi'}, {status: 400})

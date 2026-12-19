@@ -2,7 +2,7 @@ import Link from 'next/link'
 import {redirect} from 'next/navigation'
 import {ArticleStatus, Prisma} from '@prisma/client'
 import {prisma} from '@/lib/prisma'
-import {getCurrentUser} from '@/lib/auth'
+import {canPublish, getCurrentUser} from '@/lib/auth'
 import {formatDateShort} from '@/lib/utils'
 import AdminNav from '@/components/admin/AdminNav'
 import ArticleTableActions from '@/components/admin/ArticleTableActions'
@@ -40,20 +40,34 @@ export default async function AdminDashboardPage({
   const categoryFilter = (sp.category || '').trim()
   const currentPage = Math.max(1, Number.parseInt(sp.page || '1', 10) || 1)
 
-  const where: Prisma.ArticleWhereInput = {}
+  const isPublisher = canPublish(user)
+  const ownerScope: Prisma.ArticleWhereInput = isPublisher
+    ? {}
+    : {
+        OR: [
+          {createdById: user.id},
+          ...(user.authorId ? [{authorId: user.authorId}] : []),
+        ],
+      }
+
+  const filterClauses: Prisma.ArticleWhereInput[] = []
+  if (!isPublisher) filterClauses.push(ownerScope)
   if (q) {
-    where.OR = [
-      {title: {contains: q, mode: 'insensitive'}},
-      {excerpt: {contains: q, mode: 'insensitive'}},
-      {slug: {contains: q, mode: 'insensitive'}},
-    ]
+    filterClauses.push({
+      OR: [
+        {title: {contains: q, mode: 'insensitive'}},
+        {excerpt: {contains: q, mode: 'insensitive'}},
+        {slug: {contains: q, mode: 'insensitive'}},
+      ],
+    })
   }
   if (statusFilter !== 'ALL') {
-    where.status = statusFilter as ArticleStatus
+    filterClauses.push({status: statusFilter as ArticleStatus})
   }
   if (categoryFilter) {
-    where.categoryId = categoryFilter
+    filterClauses.push({categoryId: categoryFilter})
   }
+  const where: Prisma.ArticleWhereInput = filterClauses.length > 0 ? {AND: filterClauses} : {}
 
   const [
     articles,
@@ -76,9 +90,9 @@ export default async function AdminDashboardPage({
       },
     }),
     prisma.article.count({where}),
-    prisma.article.count(),
-    prisma.article.count({where: {status: ArticleStatus.PUBLISHED}}),
-    prisma.article.count({where: {status: ArticleStatus.DRAFT}}),
+    prisma.article.count({where: ownerScope}),
+    prisma.article.count({where: {AND: [ownerScope, {status: ArticleStatus.PUBLISHED}]}}),
+    prisma.article.count({where: {AND: [ownerScope, {status: ArticleStatus.DRAFT}]}}),
     prisma.category.count(),
     prisma.subscriber.count(),
     prisma.category.findMany({
@@ -90,25 +104,33 @@ export default async function AdminDashboardPage({
   const totalPages = Math.max(1, Math.ceil(filteredTotal / PAGE_SIZE))
   const hasFilters = Boolean(q || statusFilter !== 'ALL' || categoryFilter)
 
-  const stats = [
-    {label: 'Total Artikel', value: totalCount, accent: 'text-ink'},
-    {label: 'Tayang', value: publishedCount, accent: 'text-emerald-700'},
-    {label: 'Draft', value: draftCount, accent: 'text-amber-700'},
-    {label: 'Kategori', value: categoryCount, accent: 'text-brand'},
-    {label: 'Newsletter', value: subscriberCount, accent: 'text-indigo-700'},
-  ]
+  const stats = isPublisher
+    ? [
+        {label: 'Total Artikel', value: totalCount, accent: 'text-ink'},
+        {label: 'Tayang', value: publishedCount, accent: 'text-emerald-700'},
+        {label: 'Draft / Review', value: draftCount, accent: 'text-amber-700'},
+        {label: 'Kategori', value: categoryCount, accent: 'text-brand'},
+        {label: 'Newsletter', value: subscriberCount, accent: 'text-indigo-700'},
+      ]
+    : [
+        {label: 'Berita Saya', value: totalCount, accent: 'text-ink'},
+        {label: 'Sudah Tayang', value: publishedCount, accent: 'text-emerald-700'},
+        {label: 'Menunggu Review', value: draftCount, accent: 'text-amber-700'},
+      ]
 
   return (
     <>
-      <AdminNav userName={user.name} />
+      <AdminNav userName={user.name} userRole={user.role} />
       <main className="max-w-6xl mx-auto px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div>
             <h1 className="font-serif text-2xl sm:text-3xl font-black tracking-tight text-ink">
-              Daftar Berita
+              {isPublisher ? 'Daftar Berita' : 'Berita Saya'}
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Kelola naskah, status tayang, headline, dan rubrik Dataradio.id.
+              {isPublisher
+                ? 'Kelola naskah, review draft wartawan, status tayang, headline, dan rubrik Dataradio.id.'
+                : 'Tulis dan edit naskah berita Anda. Simpan sebagai Draft agar dapat ditinjau & diterbitkan oleh Redaktur/Admin.'}
             </p>
           </div>
           <Link
@@ -120,7 +142,7 @@ export default async function AdminDashboardPage({
         </div>
 
         {/* Ringkasan Statistik */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5 mb-6">
+        <div className={`grid gap-3.5 mb-6 ${isPublisher ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-3'}`}>
           {stats.map((s) => (
             <div
               key={s.label}
@@ -303,7 +325,12 @@ export default async function AdminDashboardPage({
                         {formatDateShort((a.publishedAt ?? a.updatedAt).toISOString())}
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
-                        <ArticleTableActions id={a.id} slug={a.slug} status={a.status} />
+                        <ArticleTableActions
+                          id={a.id}
+                          slug={a.slug}
+                          status={a.status}
+                          canPublish={isPublisher}
+                        />
                       </td>
                     </tr>
                   ))

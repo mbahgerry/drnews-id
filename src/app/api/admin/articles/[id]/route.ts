@@ -3,7 +3,7 @@ import {ArticleStatus} from '@prisma/client'
 import {z} from 'zod'
 import {revalidatePath} from 'next/cache'
 import {prisma} from '@/lib/prisma'
-import {getCurrentUser} from '@/lib/auth'
+import {canAccessArticle, canPublish, getCurrentUser} from '@/lib/auth'
 import {sanitizeArticleHtml, toSlug} from '@/lib/content'
 
 const updateSchema = z.object({
@@ -45,6 +45,9 @@ export async function GET(
     },
   })
   if (!article) return NextResponse.json({message: 'Artikel tidak ditemukan'}, {status: 404})
+  if (!canAccessArticle(user, article)) {
+    return NextResponse.json({message: 'Anda tidak memiliki akses ke artikel ini'}, {status: 403})
+  }
   return NextResponse.json({article})
 }
 
@@ -58,6 +61,17 @@ export async function PATCH(
   const {id} = await context.params
   const existing = await prisma.article.findUnique({where: {id}})
   if (!existing) return NextResponse.json({message: 'Artikel tidak ditemukan'}, {status: 404})
+  if (!canAccessArticle(user, existing)) {
+    return NextResponse.json({message: 'Anda hanya dapat mengedit berita milik Anda sendiri'}, {status: 403})
+  }
+
+  const isPublisher = canPublish(user)
+  if (!isPublisher && existing.status === ArticleStatus.PUBLISHED) {
+    return NextResponse.json(
+      {message: 'Berita yang sudah tayang hanya dapat diubah oleh Redaktur atau Admin.'},
+      {status: 403},
+    )
+  }
 
   let raw: unknown
   try {
@@ -83,12 +97,16 @@ export async function PATCH(
     if (conflict) return NextResponse.json({message: 'Slug sudah dipakai artikel lain'}, {status: 409})
   }
 
-  const nextStatus = (data.status ?? existing.status) as ArticleStatus
+  const nextStatus: ArticleStatus = isPublisher
+    ? ((data.status ?? existing.status) as ArticleStatus)
+    : ArticleStatus.DRAFT
   let publishedAt = existing.publishedAt
-  if (data.publishedAt !== undefined) {
-    publishedAt = data.publishedAt ? new Date(data.publishedAt) : null
-  } else if (nextStatus === ArticleStatus.PUBLISHED && !existing.publishedAt) {
-    publishedAt = new Date()
+  if (isPublisher) {
+    if (data.publishedAt !== undefined) {
+      publishedAt = data.publishedAt ? new Date(data.publishedAt) : null
+    } else if (nextStatus === ArticleStatus.PUBLISHED && !existing.publishedAt) {
+      publishedAt = new Date()
+    }
   }
 
   const article = await prisma.article.update({
@@ -101,8 +119,8 @@ export async function PATCH(
       ...(data.mainImageUrl !== undefined ? {mainImageUrl: data.mainImageUrl?.trim() || null} : {}),
       ...(data.mainImageAlt !== undefined ? {mainImageAlt: data.mainImageAlt?.trim() || null} : {}),
       status: nextStatus,
-      ...(data.isHeadline !== undefined ? {isHeadline: data.isHeadline} : {}),
-      ...(data.isTrending !== undefined ? {isTrending: data.isTrending} : {}),
+      ...(isPublisher && data.isHeadline !== undefined ? {isHeadline: data.isHeadline} : {}),
+      ...(isPublisher && data.isTrending !== undefined ? {isTrending: data.isTrending} : {}),
       ...(data.aiInsight !== undefined ? {aiInsight: data.aiInsight?.trim() || null} : {}),
       ...(data.videoEmbed !== undefined ? {videoEmbed: data.videoEmbed?.trim() || null} : {}),
       ...(data.twitterEmbed !== undefined ? {twitterEmbed: data.twitterEmbed?.trim() || null} : {}),
@@ -111,7 +129,7 @@ export async function PATCH(
       ...(data.noIndex !== undefined ? {noIndex: data.noIndex} : {}),
       publishedAt,
       ...(data.categoryId !== undefined ? {categoryId: data.categoryId || null} : {}),
-      ...(data.authorId !== undefined ? {authorId: data.authorId || null} : {}),
+      ...(isPublisher && data.authorId !== undefined ? {authorId: data.authorId || null} : {}),
       ...(data.tagIds !== undefined ? {tags: {set: data.tagIds.map((tagId) => ({id: tagId}))}} : {}),
     },
   })
@@ -133,8 +151,20 @@ export async function DELETE(
   if (!user) return NextResponse.json({message: 'Unauthorized'}, {status: 401})
 
   const {id} = await context.params
-  const existing = await prisma.article.findUnique({where: {id}, select: {slug: true}})
+  const existing = await prisma.article.findUnique({
+    where: {id},
+    select: {slug: true, status: true, createdById: true, authorId: true},
+  })
   if (!existing) return NextResponse.json({message: 'Artikel tidak ditemukan'}, {status: 404})
+  if (!canAccessArticle(user, existing)) {
+    return NextResponse.json({message: 'Anda tidak memiliki akses untuk menghapus berita ini'}, {status: 403})
+  }
+  if (!canPublish(user) && existing.status === ArticleStatus.PUBLISHED) {
+    return NextResponse.json(
+      {message: 'Berita yang sudah tayang hanya dapat dihapus oleh Redaktur atau Admin.'},
+      {status: 403},
+    )
+  }
 
   await prisma.article.delete({where: {id}})
 

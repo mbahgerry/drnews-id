@@ -1,7 +1,7 @@
 import {NextRequest, NextResponse} from 'next/server'
 import {z} from 'zod'
 import {prisma} from '@/lib/prisma'
-import {getCurrentUser} from '@/lib/auth'
+import {canManageTaxonomy, getCurrentUser} from '@/lib/auth'
 import {toSlug} from '@/lib/content'
 
 const tagSchema = z.object({
@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({message: 'Unauthorized'}, {status: 401})
+  if (!canManageTaxonomy(user)) return NextResponse.json({message: 'Forbidden'}, {status: 403})
 
   const id = req.nextUrl.searchParams.get('id')
   if (!id) return NextResponse.json({message: 'ID wajib diisi'}, {status: 400})
