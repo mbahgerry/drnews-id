@@ -163,8 +163,8 @@ export default function RedaksiManager({
       )}
 
       {/* Bagian 1: Manajemen Penulis / Wartawan */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-xl p-6 shadow-2xs">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+        <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-xl p-4 sm:p-6 shadow-2xs">
           <h2 className="font-serif text-xl font-black text-ink mb-1">
             {editingId ? 'Edit Penulis / Wartawan' : 'Tambah Penulis / Wartawan'}
           </h2>
@@ -256,14 +256,14 @@ export default function RedaksiManager({
           </form>
         </div>
 
-        <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-xl p-6 shadow-2xs">
-          <h2 className="font-serif text-xl font-black text-ink mb-4">
+        <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-xl p-4 sm:p-6 shadow-2xs">
+          <h2 className="font-serif text-lg sm:text-xl font-black text-ink mb-4">
             Tim Penulis ({authors.length})
           </h2>
 
           <ul className="divide-y divide-slate-100">
             {authors.map((a) => (
-              <li key={a.id} className="py-3.5 first:pt-0 last:pb-0 flex items-start justify-between gap-4">
+              <li key={a.id} className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                 <div className="flex items-start gap-3 min-w-0">
                   {a.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -284,25 +284,25 @@ export default function RedaksiManager({
                         · {a._count.articles} berita
                       </span>
                     </p>
-                    <p className="text-xs text-slate-400 font-mono">/penulis/{a.slug}</p>
+                    <p className="text-xs text-slate-400 font-mono truncate">/penulis/{a.slug}</p>
                     {a.bio && (
                       <p className="text-xs text-slate-600 mt-1 line-clamp-2">{a.bio}</p>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs font-semibold shrink-0">
+                <div className="flex items-center gap-2 text-xs font-semibold shrink-0 pl-13 sm:pl-0">
                   <button
                     type="button"
                     onClick={() => startEdit(a)}
-                    className="text-brand hover:underline cursor-pointer"
+                    className="min-h-9 px-3 py-1.5 rounded-lg bg-brand/10 text-brand hover:bg-brand hover:text-white transition-colors cursor-pointer"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => deleteAuthor(a)}
-                    className="text-red-600 hover:underline cursor-pointer"
+                    className="min-h-9 px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
                   >
                     Hapus
                   </button>

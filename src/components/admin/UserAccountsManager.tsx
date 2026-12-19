@@ -181,10 +181,10 @@ export default function UserAccountsManager({
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
         {/* Form Tambah Akun Login */}
-        <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-xl p-6 shadow-2xs">
-          <h2 className="font-serif text-xl font-black text-ink mb-1">
+        <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-xl p-4 sm:p-6 shadow-2xs">
+          <h2 className="font-serif text-lg sm:text-xl font-black text-ink mb-1">
             Buat Akun Login Wartawan / Redaktur
           </h2>
           <p className="text-xs text-slate-500 mb-4 leading-relaxed">
@@ -204,7 +204,7 @@ export default function UserAccountsManager({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Contoh: Supiyadi Ahmad"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
+                className="w-full min-h-11 sm:min-h-0 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
               />
             </div>
 
@@ -218,19 +218,19 @@ export default function UserAccountsManager({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="wartawan@dataradio.id"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
+                className="w-full min-h-11 sm:min-h-0 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
               />
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-bold uppercase tracking-wide text-slate-600">
-                  Password Awal (min. 8 karakter) *
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-xs font-bold uppercase tracking-wide text-slate-600 whitespace-nowrap">
+                  Password Awal *
                 </label>
                 <button
                   type="button"
                   onClick={() => setPassword(generateStrongPassword())}
-                  className="text-[11px] font-bold text-brand hover:underline cursor-pointer"
+                  className="text-xs font-bold text-brand hover:underline whitespace-nowrap shrink-0 py-1 px-2 -my-1 cursor-pointer"
                 >
                   Buat Acak
                 </button>
@@ -242,7 +242,7 @@ export default function UserAccountsManager({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimal 8 karakter..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:border-brand"
+                className="w-full min-h-11 sm:min-h-0 rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:border-brand"
               />
             </div>
 
@@ -253,7 +253,7 @@ export default function UserAccountsManager({
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as Role)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold focus:outline-none focus:border-brand"
+                className="w-full min-h-11 sm:min-h-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold focus:outline-none focus:border-brand"
               >
                 <option value="REPORTER">Wartawan (Tulis &amp; Simpan Draft Sendiri)</option>
                 <option value="EDITOR">Redaktur (Terbitkan &amp; Edit Semua Berita)</option>
@@ -268,7 +268,7 @@ export default function UserAccountsManager({
               <select
                 value={authorId}
                 onChange={(e) => setAuthorId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:border-brand"
+                className="w-full min-h-11 sm:min-h-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:border-brand"
               >
                 <option value="">— Belum pilih / buat otomatis —</option>
                 {authors.map((a) => (
@@ -292,7 +292,7 @@ export default function UserAccountsManager({
             <button
               type="submit"
               disabled={saving}
-              className="w-full bg-brand hover:bg-brand-dark text-white font-bold py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 cursor-pointer"
+              className="w-full min-h-11 bg-brand hover:bg-brand-dark text-white font-bold py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 cursor-pointer"
             >
               {saving ? 'Membuat Akun...' : '+ Tambah Akun Login'}
             </button>
@@ -300,7 +300,7 @@ export default function UserAccountsManager({
         </div>
 
         {/* Daftar Akun Login Aktif */}
-        <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-xl p-6 shadow-2xs">
+        <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-xl p-4 sm:p-6 shadow-2xs">
           <div className="flex items-center justify-between gap-4 mb-4">
             <div>
               <h2 className="font-serif text-xl font-black text-ink">
@@ -345,19 +345,19 @@ export default function UserAccountsManager({
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3 text-xs font-semibold shrink-0">
+                    <div className="flex items-center gap-2 text-xs font-semibold shrink-0">
                       <button
                         type="button"
                         onClick={() => (isEditing ? setEditingId(null) : startEdit(u))}
-                        className="text-brand hover:underline cursor-pointer"
+                        className="min-h-9 px-3 py-1.5 rounded-lg bg-brand/10 text-brand hover:bg-brand hover:text-white transition-colors cursor-pointer"
                       >
-                        {isEditing ? 'Tutup' : 'Edit / Reset Password'}
+                        {isEditing ? 'Tutup' : 'Edit / Reset'}
                       </button>
                       {!isSelf && (
                         <button
                           type="button"
                           onClick={() => handleDelete(u)}
-                          className="text-red-600 hover:underline cursor-pointer"
+                          className="min-h-9 px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-colors cursor-pointer"
                         >
                           Hapus
                         </button>

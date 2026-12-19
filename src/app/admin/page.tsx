@@ -121,13 +121,13 @@ export default async function AdminDashboardPage({
   return (
     <>
       <AdminNav userName={user.name} userRole={user.role} />
-      <main className="max-w-6xl mx-auto px-4 py-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <main className="max-w-6xl mx-auto px-3 sm:px-4 py-5 sm:py-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5 sm:mb-6">
           <div>
             <h1 className="font-serif text-2xl sm:text-3xl font-black tracking-tight text-ink">
               {isPublisher ? 'Daftar Berita' : 'Berita Saya'}
             </h1>
-            <p className="text-sm text-slate-500 mt-1">
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
               {isPublisher
                 ? 'Kelola naskah, review draft wartawan, status tayang, headline, dan rubrik Dataradio.id.'
                 : 'Tulis dan edit naskah berita Anda. Simpan sebagai Draft agar dapat ditinjau & diterbitkan oleh Redaktur/Admin.'}
@@ -135,23 +135,25 @@ export default async function AdminDashboardPage({
           </div>
           <Link
             href="/admin/artikel/baru"
-            className="bg-brand hover:bg-brand-dark text-white text-sm font-bold px-5 py-2.5 rounded-lg shadow-xs transition-colors"
+            className="hidden sm:inline-flex items-center bg-brand hover:bg-brand-dark text-white text-sm font-bold px-5 py-2.5 rounded-lg shadow-xs transition-colors"
           >
             + Tulis Berita Baru
           </Link>
         </div>
 
-        {/* Ringkasan Statistik */}
-        <div className={`grid gap-3.5 mb-6 ${isPublisher ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-3'}`}>
-          {stats.map((s) => (
+        {/* Ringkasan Statistik — rapi tanpa kartu yatim di mobile */}
+        <div className={`grid gap-2.5 sm:gap-3.5 mb-5 sm:mb-6 ${isPublisher ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-3'}`}>
+          {stats.map((s, idx) => (
             <div
               key={s.label}
-              className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-2xs"
+              className={`bg-white border border-slate-200/90 rounded-xl p-3.5 sm:p-4 shadow-2xs ${
+                isPublisher && idx === stats.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+              }`}
             >
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 {s.label}
               </p>
-              <p className={`font-serif text-2xl font-black mt-1 tabular-nums ${s.accent}`}>
+              <p className={`font-serif text-xl sm:text-2xl font-black mt-0.5 sm:mt-1 tabular-nums ${s.accent}`}>
                 {s.value}
               </p>
             </div>
@@ -162,9 +164,9 @@ export default async function AdminDashboardPage({
         <form
           method="GET"
           action="/admin"
-          className="bg-white border border-slate-200/90 rounded-xl p-4 mb-5 flex flex-wrap items-center gap-3 shadow-2xs"
+          className="bg-white border border-slate-200/90 rounded-xl p-3.5 sm:p-4 mb-5 grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 shadow-2xs"
         >
-          <div className="flex-1 min-w-[200px]">
+          <div className="col-span-2 sm:flex-1 sm:min-w-[200px]">
             <label htmlFor="admin-search" className="sr-only">
               Cari judul berita
             </label>
@@ -173,8 +175,8 @@ export default async function AdminDashboardPage({
               type="search"
               name="q"
               defaultValue={q}
-              placeholder="Cari judul, ringkasan, atau slug berita..."
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand"
+              placeholder="Cari judul atau ringkasan berita..."
+              className="w-full min-h-11 sm:min-h-0 rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand"
             />
           </div>
 
@@ -182,7 +184,7 @@ export default async function AdminDashboardPage({
             name="status"
             defaultValue={statusFilter}
             aria-label="Filter status"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus:outline-none focus:border-brand"
+            className="min-h-11 sm:min-h-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-brand"
           >
             <option value="ALL">Semua Status</option>
             <option value="PUBLISHED">Tayang ({publishedCount})</option>
@@ -193,7 +195,7 @@ export default async function AdminDashboardPage({
             name="category"
             defaultValue={categoryFilter}
             aria-label="Filter kategori"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 max-w-[210px] focus:outline-none focus:border-brand"
+            className="min-h-11 sm:min-h-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 sm:max-w-[210px] focus:outline-none focus:border-brand"
           >
             <option value="">Semua Kategori</option>
             {categories
@@ -207,24 +209,103 @@ export default async function AdminDashboardPage({
 
           <button
             type="submit"
-            className="bg-ink hover:bg-slate-800 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors cursor-pointer"
+            className="col-span-2 sm:col-span-1 min-h-11 sm:min-h-0 bg-ink hover:bg-slate-800 text-white text-sm font-bold px-4 py-2 rounded-lg transition-colors cursor-pointer"
           >
-            Terapkan
+            Terapkan Filter
           </button>
 
           {hasFilters && (
             <Link
               href="/admin"
-              className="text-xs font-semibold text-slate-500 hover:text-brand px-2 py-2"
+              className="col-span-2 sm:col-span-1 text-center text-xs font-semibold text-slate-500 hover:text-brand py-2"
             >
-              Reset
+              Reset Filter
             </Link>
           )}
         </form>
 
-        {/* Tabel Artikel */}
+        {/* Daftar Kartu Mobile (< md) — 0 scroll horizontal, tombol aksi besar */}
+        <div className="md:hidden space-y-3 mb-4">
+          {articles.length === 0 ? (
+            <div className="bg-white border border-slate-200/90 rounded-xl p-8 text-center text-sm text-slate-500">
+              {hasFilters ? (
+                <>
+                  Tidak ada berita yang cocok.{' '}
+                  <Link href="/admin" className="text-brand font-semibold underline">
+                    Tampilkan semua
+                  </Link>
+                </>
+              ) : (
+                <>
+                  Belum ada berita. Tap <strong>+ Tulis</strong> di pojok kanan atas untuk mulai.
+                </>
+              )}
+            </div>
+          ) : (
+            articles.map((a) => (
+              <article
+                key={a.id}
+                className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-2xs"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="w-20 h-14 rounded-lg bg-slate-100 overflow-hidden shrink-0 border border-slate-200/80">
+                    {a.mainImageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={a.mainImageUrl} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-slate-400">
+                        NO IMG
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                      <span
+                        className={
+                          a.status === 'PUBLISHED'
+                            ? 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
+                            : 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800'
+                        }
+                      >
+                        {a.status === 'PUBLISHED' ? 'Tayang' : 'Draft'}
+                      </span>
+                      {a.category && (
+                        <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
+                          {a.category.title}
+                        </span>
+                      )}
+                      {a.isHeadline && (
+                        <span className="text-[10px] font-bold uppercase bg-brand/10 text-brand px-1.5 py-0.5 rounded-sm">
+                          Headline
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="font-semibold text-sm text-ink leading-snug line-clamp-2">
+                      {a.title}
+                    </h2>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      {a.author?.name || 'Redaksi'} ·{' '}
+                      {formatDateShort((a.publishedAt ?? a.updatedAt).toISOString())} ·{' '}
+                      {a.viewCount.toLocaleString('id-ID')} views
+                    </p>
+                  </div>
+                </div>
+
+                <ArticleTableActions
+                  id={a.id}
+                  slug={a.slug}
+                  status={a.status}
+                  canPublish={isPublisher}
+                  layout="mobile-card"
+                />
+              </article>
+            ))
+          )}
+        </div>
+
+        {/* Tabel Artikel Desktop (md+) + Footer Paginasi Bersama */}
         <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-2xs">
-          <div className="overflow-x-auto">
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
                 <tr>

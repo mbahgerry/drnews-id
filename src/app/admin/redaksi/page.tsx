@@ -42,7 +42,7 @@ export default async function RedaksiAdminPage() {
   return (
     <>
       <AdminNav userName={user.name} userRole={user.role} />
-      <main className="max-w-6xl mx-auto px-4 py-8 space-y-10">
+      <main className="max-w-6xl mx-auto px-3 sm:px-4 py-5 sm:py-8 space-y-8 sm:space-y-10">
         <div>
           <h1 className="font-serif text-2xl sm:text-3xl font-black tracking-tight text-ink">
             {adminUser ? 'Tim Redaksi, Akun Login & Buletin' : 'Tim Penulis Redaksi'}

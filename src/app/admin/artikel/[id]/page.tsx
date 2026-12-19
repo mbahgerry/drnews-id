@@ -34,8 +34,8 @@ export default async function EditArticlePage({
   return (
     <>
       <AdminNav userName={user.name} userRole={user.role} />
-      <main className="max-w-6xl mx-auto px-4 py-8">
-        <h1 className="font-serif text-3xl font-black tracking-tight text-ink mb-6">
+      <main className="max-w-6xl mx-auto px-3 sm:px-4 py-5 sm:py-8">
+        <h1 className="font-serif text-2xl sm:text-3xl font-black tracking-tight text-ink mb-4 sm:mb-6">
           Edit Berita
         </h1>
         <ArticleEditor

@@ -30,8 +30,8 @@ function ToolbarButton({
       onClick={onClick}
       className={
         active
-          ? 'px-2.5 py-1.5 rounded-md text-xs font-bold bg-brand text-white transition-colors cursor-pointer'
-          : 'px-2.5 py-1.5 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-200/80 transition-colors disabled:opacity-40 cursor-pointer'
+          ? 'min-w-9 min-h-9 sm:min-w-0 sm:min-h-0 px-2.5 py-1.5 rounded-md text-xs font-bold bg-brand text-white transition-colors shrink-0 cursor-pointer'
+          : 'min-w-9 min-h-9 sm:min-w-0 sm:min-h-0 px-2.5 py-1.5 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-200/80 transition-colors disabled:opacity-40 shrink-0 cursor-pointer'
       }
     >
       {children}
@@ -80,7 +80,7 @@ export default function RichTextEditor({
     editorProps: {
       attributes: {
         class:
-          'prose prose-slate max-w-none min-h-[380px] px-4 py-3.5 text-[15px] leading-relaxed focus:outline-none',
+          'prose prose-slate max-w-none min-h-[280px] sm:min-h-[380px] px-3.5 sm:px-4 py-3 sm:py-3.5 text-[15px] leading-relaxed focus:outline-none',
       },
     },
     onUpdate({editor: ed}) {
@@ -159,122 +159,9 @@ export default function RichTextEditor({
 
   return (
     <div className="rounded-xl border border-slate-300 overflow-hidden bg-white focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15 transition-all">
-      {/* Toolbar Utama */}
-      <div className="bg-slate-50 border-b border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-        {mode === 'visual' && editor ? (
-          <div className="flex flex-wrap items-center gap-1">
-            <ToolbarButton
-              title="Tebal (Ctrl+B)"
-              active={editor.isActive('bold')}
-              onClick={() => editor.chain().focus().toggleBold().run()}
-            >
-              B
-            </ToolbarButton>
-            <ToolbarButton
-              title="Miring (Ctrl+I)"
-              active={editor.isActive('italic')}
-              onClick={() => editor.chain().focus().toggleItalic().run()}
-            >
-              <span className="italic">I</span>
-            </ToolbarButton>
-            <ToolbarButton
-              title="Garis Bawah (Ctrl+U)"
-              active={editor.isActive('underline')}
-              onClick={() => editor.chain().focus().toggleUnderline().run()}
-            >
-              <span className="underline">U</span>
-            </ToolbarButton>
-
-            <span className="w-px h-5 bg-slate-300 mx-1" aria-hidden="true" />
-
-            <ToolbarButton
-              title="Subjudul H2"
-              active={editor.isActive('heading', {level: 2})}
-              onClick={() => editor.chain().focus().toggleHeading({level: 2}).run()}
-            >
-              H2
-            </ToolbarButton>
-            <ToolbarButton
-              title="Subjudul H3"
-              active={editor.isActive('heading', {level: 3})}
-              onClick={() => editor.chain().focus().toggleHeading({level: 3}).run()}
-            >
-              H3
-            </ToolbarButton>
-
-            <span className="w-px h-5 bg-slate-300 mx-1" aria-hidden="true" />
-
-            <ToolbarButton
-              title="Daftar Poin"
-              active={editor.isActive('bulletList')}
-              onClick={() => editor.chain().focus().toggleBulletList().run()}
-            >
-              • Poin
-            </ToolbarButton>
-            <ToolbarButton
-              title="Daftar Bernomor"
-              active={editor.isActive('orderedList')}
-              onClick={() => editor.chain().focus().toggleOrderedList().run()}
-            >
-              1. Nomor
-            </ToolbarButton>
-            <ToolbarButton
-              title="Kutipan / Blockquote"
-              active={editor.isActive('blockquote')}
-              onClick={() => editor.chain().focus().toggleBlockquote().run()}
-            >
-              ❝ Kutipan
-            </ToolbarButton>
-
-            <span className="w-px h-5 bg-slate-300 mx-1" aria-hidden="true" />
-
-            <ToolbarButton
-              title="Sisipkan / Edit Tautan"
-              active={editor.isActive('link')}
-              onClick={openLinkPrompt}
-            >
-              Tautan
-            </ToolbarButton>
-            <ToolbarButton
-              title="Unggah & Sisipkan Gambar di Badan Berita"
-              disabled={uploadingImage}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              {uploadingImage ? 'Mengunggah...' : '+ Gambar'}
-            </ToolbarButton>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              onChange={handleInlineImageUpload}
-              className="hidden"
-            />
-
-            <span className="w-px h-5 bg-slate-300 mx-1" aria-hidden="true" />
-
-            <ToolbarButton
-              title="Urungkan (Ctrl+Z)"
-              disabled={!editor.can().undo()}
-              onClick={() => editor.chain().focus().undo().run()}
-            >
-              ↶
-            </ToolbarButton>
-            <ToolbarButton
-              title="Ulangi (Ctrl+Y)"
-              disabled={!editor.can().redo()}
-              onClick={() => editor.chain().focus().redo().run()}
-            >
-              ↷
-            </ToolbarButton>
-          </div>
-        ) : (
-          <span className="text-xs font-semibold text-slate-500">
-            {mode === 'preview' ? 'Pratinjau Tampilan Naskah' : 'Mode Sumber HTML'}
-          </span>
-        )}
-
-        {/* Pilihan Mode */}
-        <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5 text-xs font-semibold shrink-0">
+      {/* Bar Mode & Hitungan Kata Ringkas */}
+      <div className="bg-slate-100/80 border-b border-slate-200 px-3 py-1.5 flex items-center justify-between gap-2">
+        <div className="inline-flex rounded-lg bg-slate-200/90 p-0.5 text-xs font-semibold shrink-0">
           {(['visual', 'preview', 'html'] as const).map((m) => (
             <button
               key={m}
@@ -290,7 +177,119 @@ export default function RichTextEditor({
             </button>
           ))}
         </div>
+        <span className="text-[11px] text-slate-500 whitespace-nowrap">
+          <strong>{wordCount.toLocaleString('id-ID')}</strong> kata · {readingMinutes} mnt
+        </span>
       </div>
+
+      {/* Toolbar Format 1 Baris Geser Horizontal di HP (tidak lagi bertumpuk 4 baris) */}
+      {mode === 'visual' && editor && (
+        <div className="bg-slate-50 border-b border-slate-200 px-2.5 py-1.5 flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <ToolbarButton
+            title="Tebal (Ctrl+B)"
+            active={editor.isActive('bold')}
+            onClick={() => editor.chain().focus().toggleBold().run()}
+          >
+            B
+          </ToolbarButton>
+          <ToolbarButton
+            title="Miring (Ctrl+I)"
+            active={editor.isActive('italic')}
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+          >
+            <span className="italic">I</span>
+          </ToolbarButton>
+          <ToolbarButton
+            title="Garis Bawah (Ctrl+U)"
+            active={editor.isActive('underline')}
+            onClick={() => editor.chain().focus().toggleUnderline().run()}
+          >
+            <span className="underline">U</span>
+          </ToolbarButton>
+
+          <span className="w-px h-5 bg-slate-300 mx-0.5 shrink-0" aria-hidden="true" />
+
+          <ToolbarButton
+            title="Subjudul H2"
+            active={editor.isActive('heading', {level: 2})}
+            onClick={() => editor.chain().focus().toggleHeading({level: 2}).run()}
+          >
+            H2
+          </ToolbarButton>
+          <ToolbarButton
+            title="Subjudul H3"
+            active={editor.isActive('heading', {level: 3})}
+            onClick={() => editor.chain().focus().toggleHeading({level: 3}).run()}
+          >
+            H3
+          </ToolbarButton>
+
+          <span className="w-px h-5 bg-slate-300 mx-0.5 shrink-0" aria-hidden="true" />
+
+          <ToolbarButton
+            title="Daftar Poin"
+            active={editor.isActive('bulletList')}
+            onClick={() => editor.chain().focus().toggleBulletList().run()}
+          >
+            • Poin
+          </ToolbarButton>
+          <ToolbarButton
+            title="Daftar Bernomor"
+            active={editor.isActive('orderedList')}
+            onClick={() => editor.chain().focus().toggleOrderedList().run()}
+          >
+            1. Nomor
+          </ToolbarButton>
+          <ToolbarButton
+            title="Kutipan / Blockquote"
+            active={editor.isActive('blockquote')}
+            onClick={() => editor.chain().focus().toggleBlockquote().run()}
+          >
+            ❝ Kutipan
+          </ToolbarButton>
+
+          <span className="w-px h-5 bg-slate-300 mx-0.5 shrink-0" aria-hidden="true" />
+
+          <ToolbarButton
+            title="Sisipkan / Edit Tautan"
+            active={editor.isActive('link')}
+            onClick={openLinkPrompt}
+          >
+            Tautan
+          </ToolbarButton>
+          <ToolbarButton
+            title="Unggah & Sisipkan Gambar di Badan Berita"
+            disabled={uploadingImage}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {uploadingImage ? 'Unggah...' : '+ Gambar'}
+          </ToolbarButton>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            onChange={handleInlineImageUpload}
+            className="hidden"
+          />
+
+          <span className="w-px h-5 bg-slate-300 mx-0.5 shrink-0" aria-hidden="true" />
+
+          <ToolbarButton
+            title="Urungkan (Ctrl+Z)"
+            disabled={!editor.can().undo()}
+            onClick={() => editor.chain().focus().undo().run()}
+          >
+            ↶
+          </ToolbarButton>
+          <ToolbarButton
+            title="Ulangi (Ctrl+Y)"
+            disabled={!editor.can().redo()}
+            onClick={() => editor.chain().focus().redo().run()}
+          >
+            ↷
+          </ToolbarButton>
+        </div>
+      )}
 
       {/* Bar Input Link Inline */}
       {linkModalOpen && (
@@ -369,7 +368,7 @@ export default function RichTextEditor({
           <strong>{wordCount.toLocaleString('id-ID')}</strong> kata · estimasi baca{' '}
           <strong>{readingMinutes} menit</strong>
         </span>
-        <span>Tip: Tempel teks dari Word/Google Docs otomatis dirapikan</span>
+        <span className="hidden sm:inline">Tip: Tempel teks dari Word/Google Docs otomatis dirapikan</span>
       </div>
     </div>
   )

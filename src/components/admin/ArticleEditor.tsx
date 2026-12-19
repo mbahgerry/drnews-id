@@ -86,6 +86,9 @@ export default function ArticleEditor({
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [seoOpenMobile, setSeoOpenMobile] = useState(
+    Boolean(initial?.metaTitle || initial?.metaDescription || initial?.videoEmbed || initial?.aiInsight),
+  )
   const [aiLoading, setAiLoading] = useState<'improve' | 'taxonomy' | 'insight' | null>(null)
   const [aiProvider, setAiProvider] = useState<'auto' | 'gemini' | 'anthropic'>('auto')
   const [aiSuggestions, setAiSuggestions] = useState<string | null>(null)
@@ -350,9 +353,13 @@ export default function ArticleEditor({
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <form
+        id="article-editor-form"
+        onSubmit={handleSubmit}
+        className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start pb-24 lg:pb-0"
+      >
         {/* Kolom Utama Naskah */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="lg:col-span-8 space-y-5 lg:space-y-6">
           {message && (
             <div
               role="alert"
@@ -366,7 +373,7 @@ export default function ArticleEditor({
             </div>
           )}
 
-          <div className="bg-white border border-slate-200/90 rounded-xl p-6 space-y-5 shadow-2xs">
+          <div className="bg-white border border-slate-200/90 rounded-xl p-4 sm:p-6 space-y-4 sm:space-y-5 shadow-2xs">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                 Judul Berita *
@@ -376,25 +383,25 @@ export default function ArticleEditor({
                 required
                 value={form.title}
                 onChange={(e) => update('title', e.target.value)}
-                placeholder="Contoh: Pemkot Depok Percepat Perbaikan Jalan Utama"
-                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-lg font-bold text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+                placeholder="Tulis judul berita..."
+                className="w-full min-h-11 rounded-lg border border-slate-300 px-3.5 py-2.5 text-base sm:text-lg font-bold text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">
-                Slug URL (kosongkan agar dibuat otomatis dari judul)
+                Slug URL (opsional, otomatis dari judul)
               </label>
               <div className="flex items-center rounded-lg border border-slate-300 overflow-hidden focus-within:border-brand">
-                <span className="bg-slate-50 border-r border-slate-200 px-3 py-2 text-xs text-slate-500 font-mono shrink-0">
+                <span className="bg-slate-50 border-r border-slate-200 px-2.5 sm:px-3 py-2.5 text-xs text-slate-500 font-mono shrink-0">
                   /artikel/
                 </span>
                 <input
                   type="text"
                   value={form.slug}
                   onChange={(e) => update('slug', e.target.value)}
-                  placeholder="pemkot-depok-percepat-perbaikan-jalan-utama"
-                  className="flex-1 px-3 py-2 text-xs sm:text-sm font-mono focus:outline-none"
+                  placeholder="slug-berita-otomatis"
+                  className="flex-1 min-w-0 px-2.5 sm:px-3 py-2.5 text-xs sm:text-sm font-mono focus:outline-none"
                 />
               </div>
             </div>
@@ -410,7 +417,7 @@ export default function ArticleEditor({
                 rows={2}
                 value={form.excerpt}
                 onChange={(e) => update('excerpt', e.target.value)}
-                placeholder="Ringkasan singkat 1–2 kalimat untuk beranda dan hasil pencarian Google."
+                placeholder="Ringkasan singkat 1–2 kalimat untuk beranda dan Google."
                 className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
               />
             </div>
@@ -426,9 +433,22 @@ export default function ArticleEditor({
             </div>
           </div>
 
-          {/* SEO & Embed */}
-          <div className="bg-white border border-slate-200/90 rounded-xl p-6 space-y-4 shadow-2xs">
-            <h2 className="font-serif text-lg font-black text-ink">SEO, Insight &amp; Embed</h2>
+          {/* SEO & Embed — lipat otomatis di HP agar alur foto/kategori lebih cepat */}
+          <div className="bg-white border border-slate-200/90 rounded-xl p-4 sm:p-6 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setSeoOpenMobile((prev) => !prev)}
+              className="w-full flex items-center justify-between lg:pointer-events-none cursor-pointer"
+            >
+              <h2 className="font-serif text-base sm:text-lg font-black text-ink">
+                SEO, Insight &amp; Embed <span className="text-xs font-normal text-slate-400">(Opsional)</span>
+              </h2>
+              <span className="lg:hidden text-xs font-bold text-brand">
+                {seoOpenMobile ? 'Tutup ▲' : 'Buka ▼'}
+              </span>
+            </button>
+
+            <div className={`${seoOpenMobile ? 'block' : 'hidden'} lg:block mt-4 space-y-4`}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -494,6 +514,7 @@ export default function ArticleEditor({
               />
               Sembunyikan dari mesin pencari (<code>noindex</code>)
             </label>
+            </div>
           </div>
         </div>
 
@@ -679,7 +700,7 @@ export default function ArticleEditor({
           </div>
 
           {/* Gambar Utama */}
-          <div className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-3.5 shadow-2xs">
+          <div className="bg-white border border-slate-200/90 rounded-xl p-4 sm:p-5 space-y-3.5 shadow-2xs">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
               Gambar Utama
             </h3>
@@ -693,27 +714,29 @@ export default function ArticleEditor({
                 />
               </div>
             )}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              onChange={handleUploadImage}
-              disabled={uploading}
-              className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-brand file:text-white file:font-semibold hover:file:bg-brand-dark"
-            />
-            {uploading && <p className="text-xs text-slate-500">Mengunggah gambar...</p>}
+            <label className="w-full min-h-11 rounded-lg border-2 border-dashed border-brand/35 bg-brand/5 hover:bg-brand/10 text-brand text-xs font-bold flex items-center justify-center gap-2 px-3 cursor-pointer transition-colors">
+              <span>{uploading ? 'Mengunggah foto...' : '+ Pilih / Ambil Foto Utama'}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={handleUploadImage}
+                disabled={uploading}
+                className="hidden"
+              />
+            </label>
             <input
               type="text"
               value={form.mainImageUrl}
               onChange={(e) => update('mainImageUrl', e.target.value)}
-              placeholder="Atau tempel URL gambar (/uploads/... atau https://...)"
-              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:border-brand"
+              placeholder="Atau tempel URL gambar (/uploads/...)"
+              className="w-full min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:border-brand"
             />
             <input
               type="text"
               value={form.mainImageAlt}
               onChange={(e) => update('mainImageAlt', e.target.value)}
-              placeholder="Alt text / keterangan foto (bagus untuk SEO)"
-              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:border-brand"
+              placeholder="Keterangan / alt text foto (SEO)"
+              className="w-full min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:border-brand"
             />
           </div>
 
@@ -832,10 +855,10 @@ export default function ArticleEditor({
                 )}
               </div>
 
-              {/* Daftar saran tag maksimal 12 item */}
-              <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 rounded-lg bg-slate-50 border border-slate-200/80">
+              {/* Daftar saran tag maksimal 12 item — tombol nyaman disentuh */}
+              <div className="flex flex-wrap gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
                 {matchingTags.length === 0 ? (
-                  <p className="text-[11px] text-slate-400 px-1 py-0.5">
+                  <p className="text-xs text-slate-400 px-1 py-0.5">
                     {tagSearch.trim()
                       ? `Tag "${tagSearch.trim()}" belum ada — klik "+ Buat" untuk menambahkannya.`
                       : 'Semua tag yang ditampilkan sudah dipilih.'}
@@ -849,7 +872,7 @@ export default function ArticleEditor({
                         update('tagIds', [...form.tagIds, tag.id])
                         setTagSearch('')
                       }}
-                      className="text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition-colors cursor-pointer"
+                      className="min-h-9 text-xs px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition-colors cursor-pointer"
                     >
                       + #{tag.title}
                     </button>
@@ -860,6 +883,52 @@ export default function ArticleEditor({
           </div>
         </div>
       </form>
+
+      {/* Sticky Bottom Action Bar khusus Mobile/Tablet (< lg) — tombol Simpan selalu di jangkauan jempol */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(11,18,32,0.08)]">
+        <div className="max-w-3xl mx-auto flex items-center gap-2">
+          {canPublish ? (
+            <select
+              aria-label="Status berita"
+              value={form.status}
+              onChange={(e) => update('status', e.target.value as 'DRAFT' | 'PUBLISHED')}
+              className="min-h-11 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-bold text-ink focus:outline-none focus:border-brand shrink-0"
+            >
+              <option value="DRAFT">Draft</option>
+              <option value="PUBLISHED">Tayang</option>
+            </select>
+          ) : (
+            <span className="min-h-11 px-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-extrabold inline-flex items-center shrink-0">
+              Draft
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="min-h-11 px-3 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold shrink-0 cursor-pointer"
+          >
+            Pratinjau
+          </button>
+
+          <button
+            type="submit"
+            form="article-editor-form"
+            disabled={saving}
+            className="flex-1 min-h-11 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs sm:text-sm font-bold px-4 transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            {saving
+              ? 'Menyimpan...'
+              : !canPublish
+                ? 'Simpan Draft'
+                : isEdit
+                  ? 'Simpan'
+                  : form.status === 'PUBLISHED'
+                    ? 'Terbitkan'
+                    : 'Simpan Berita'}
+          </button>
+        </div>
+      </div>
 
       {/* Modal Pratinjau Penuh Berita */}
       {previewOpen && (
