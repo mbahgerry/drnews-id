@@ -14,6 +14,9 @@ build/
 .env.production
 .env*.local
 
+# gambar upload & hasil migrasi lokal (disimpan di server, bukan di repo git)
+public/uploads/
+
 # misc
 .DS_Store
 *.pem

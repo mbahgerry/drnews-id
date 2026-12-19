@@ -39,49 +39,61 @@ export default function Newsletter() {
   }
 
   return (
-    <section className="mb-12 bg-ink text-white rounded-lg p-8">
-      <h2 className="font-serif text-2xl font-black mb-2">Jangan Ketinggalan Berita</h2>
-      <p className="text-sm text-gray-300 mb-4">
-        Daftarkan email Mbah untuk menerima ringkasan berita pilihan dari Dataradio.id.
-      </p>
+    <section className="mb-6 rounded-2xl bg-gradient-to-r from-[#eff6fd] via-slate-50 to-[#eff6fd] border border-brand/15 p-7 sm:p-9">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div className="lg:col-span-7">
+          <p className="text-[11px] font-extrabold uppercase tracking-widest text-brand mb-1.5">
+            Buletin Redaksi
+          </p>
+          <h2 className="font-serif text-2xl sm:text-[26px] font-black tracking-tight text-ink mb-2">
+            Ringkasan Berita Pilihan di Kotak Masuk Anda
+          </h2>
+          <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
+            Daftarkan alamat email Anda untuk menerima rangkuman berita terbaru Kota Depok,
+            kebijakan daerah, dan kabar nasional pilihan redaksi Dataradio.id.
+          </p>
+        </div>
 
-      {status === 'success' ? (
-        <p className="text-sm text-green-400">
-          Terima kasih — email Mbah sudah terdaftar.
-        </p>
-      ) : (
-        <>
-          <form onSubmit={handleSubmit} className="flex gap-2 max-w-md">
-            <label htmlFor="newsletter-email" className="sr-only">
-              Alamat email
-            </label>
-            <input
-              id="newsletter-email"
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Alamat email"
-              disabled={status === 'loading'}
-              className="flex-1 px-4 py-2 rounded-md text-black text-sm bg-white disabled:opacity-60"
-            />
-            <button
-              type="submit"
-              disabled={status === 'loading'}
-              className="bg-brand px-5 py-2 rounded-md text-sm font-semibold hover:bg-brand-dark disabled:opacity-60"
-            >
-              {status === 'loading' ? 'Mengirim...' : 'Subscribe'}
-            </button>
-          </form>
-          {status === 'error' && (
-            <p role="alert" className="text-sm text-red-400 mt-3">
-              {error}
-            </p>
+        <div className="lg:col-span-5">
+          {status === 'success' ? (
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800">
+              Terima kasih — alamat email Anda sudah terdaftar di buletin Dataradio.id.
+            </div>
+          ) : (
+            <>
+              <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2.5">
+                <label htmlFor="newsletter-email" className="sr-only">
+                  Alamat email
+                </label>
+                <input
+                  id="newsletter-email"
+                  name="email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@email.com"
+                  disabled={status === 'loading'}
+                  className="flex-1 px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand disabled:opacity-60"
+                />
+                <button
+                  type="submit"
+                  disabled={status === 'loading'}
+                  className="bg-brand text-white px-5 py-2.5 rounded-lg text-sm font-bold hover:bg-brand-dark transition-colors disabled:opacity-60 shrink-0 cursor-pointer"
+                >
+                  {status === 'loading' ? 'Mengirim...' : 'Langganan'}
+                </button>
+              </form>
+              {status === 'error' && (
+                <p role="alert" className="text-xs font-medium text-red-600 mt-2.5">
+                  {error}
+                </p>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+      </div>
     </section>
   )
 }

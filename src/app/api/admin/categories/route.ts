@@ -52,6 +52,37 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({category}, {status: 201})
 }
 
+const updateCategorySchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(2).max(80).optional(),
+  description: z.string().max(300).nullable().optional(),
+  sortOrder: z.number().int().min(0).max(999).optional(),
+})
+
+export async function PATCH(req: NextRequest) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({message: 'Unauthorized'}, {status: 401})
+
+  const parsed = updateCategorySchema.safeParse(await req.json().catch(() => null))
+  if (!parsed.success) {
+    return NextResponse.json({message: 'Data kategori tidak valid'}, {status: 400})
+  }
+
+  const {id, title, description, sortOrder} = parsed.data
+  const category = await prisma.category.update({
+    where: {id},
+    data: {
+      ...(title !== undefined ? {title: title.trim()} : {}),
+      ...(description !== undefined ? {description: description?.trim() || null} : {}),
+      ...(sortOrder !== undefined ? {sortOrder} : {}),
+    },
+  })
+
+  revalidatePath('/')
+  revalidatePath(`/kategori/${category.slug}`)
+  return NextResponse.json({category})
+}
+
 export async function DELETE(req: NextRequest) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({message: 'Unauthorized'}, {status: 401})

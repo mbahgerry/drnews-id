@@ -9,7 +9,7 @@ import {imageUrl} from '@/lib/sanity'
 import {buildMetadata} from '@/lib/seo'
 import {formatDate} from '@/lib/utils'
 import {estimateHtmlReadingTime, sanitizeArticleHtml} from '@/lib/content'
-import ShareButtons from '@/components/ui/ShareButtons'
+import ShareButtons, {FloatingShareBar} from '@/components/ui/ShareButtons'
 import RelatedArticles from '@/components/ui/RelatedArticles'
 import TwitterEmbed from '@/components/ui/TwitterEmbed'
 import Breadcrumb from '@/components/ui/Breadcrumb'
@@ -60,7 +60,9 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
   const youtubeUrl = post.videoEmbed ? getYoutubeEmbedUrl(post.videoEmbed) : null
 
   return (
-    <main className="max-w-3xl mx-auto py-12 px-4">
+    <>
+      <FloatingShareBar title={post.title} />
+      <main className="max-w-3xl mx-auto pt-10 pb-24 lg:py-12 px-4">
       {isDraft && (
         <div className="mb-6 bg-yellow-100 border border-yellow-400 text-yellow-800 text-sm px-4 py-2 rounded-md flex items-center justify-between gap-4">
           <span>Mode Preview Redaksi — Anda sedang melihat draft yang belum tayang.</span>
@@ -192,6 +194,7 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
         authorSlug={post.author?.slug}
         slug={slug}
       />
-    </main>
+      </main>
+    </>
   )
 }

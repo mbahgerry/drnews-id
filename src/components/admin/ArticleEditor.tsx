@@ -1,8 +1,10 @@
 'use client'
 
-import {useState} from 'react'
+import {useMemo, useState} from 'react'
 import {useRouter} from 'next/navigation'
 import Link from 'next/link'
+import RichTextEditor from './RichTextEditor'
+import {sanitizeArticleHtml} from '@/lib/content'
 
 type Option = {id: string; title?: string; name?: string}
 
@@ -23,9 +25,18 @@ export type EditableArticle = {
   metaTitle: string
   metaDescription: string
   noIndex: boolean
+  publishedAt: string
   categoryId: string
   authorId: string
   tagIds: string[]
+}
+
+function toDatetimeLocalValue(iso?: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 export default function ArticleEditor({
@@ -59,15 +70,18 @@ export default function ArticleEditor({
     metaTitle: initial?.metaTitle || '',
     metaDescription: initial?.metaDescription || '',
     noIndex: initial?.noIndex ?? false,
+    publishedAt: toDatetimeLocalValue(initial?.publishedAt),
     categoryId: initial?.categoryId || categories[0]?.id || '',
     authorId: initial?.authorId || authors[0]?.id || '',
     tagIds: initial?.tagIds || [],
   })
 
   const [tags, setTags] = useState<Option[]>(initialTags)
-  const [newTag, setNewTag] = useState('')
+  const [tagSearch, setTagSearch] = useState('')
+  const [creatingTag, setCreatingTag] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
   const [aiLoading, setAiLoading] = useState<'improve' | 'taxonomy' | 'insight' | null>(null)
   const [aiProvider, setAiProvider] = useState<'auto' | 'gemini' | 'anthropic'>('auto')
   const [aiSuggestions, setAiSuggestions] = useState<string | null>(null)
@@ -85,6 +99,29 @@ export default function ArticleEditor({
       .replace(/\s+/g, ' ')
       .trim()
   }
+
+  const selectedTags = useMemo(
+    () =>
+      form.tagIds
+        .map((id) => tags.find((t) => t.id === id))
+        .filter((t): t is Option => Boolean(t)),
+    [form.tagIds, tags],
+  )
+
+  const matchingTags = useMemo(() => {
+    const q = tagSearch.trim().toLowerCase()
+    const unselected = tags.filter((t) => !form.tagIds.includes(t.id))
+    if (!q) return unselected.slice(0, 12)
+    return unselected
+      .filter((t) => (t.title || '').toLowerCase().includes(q))
+      .slice(0, 12)
+  }, [tags, form.tagIds, tagSearch])
+
+  const exactTagExists = useMemo(() => {
+    const q = tagSearch.trim().toLowerCase()
+    if (!q) return true
+    return tags.some((t) => (t.title || '').trim().toLowerCase() === q)
+  }, [tags, tagSearch])
 
   async function handleAiImprove() {
     const bodyText = getPlainBody()
@@ -133,7 +170,7 @@ export default function ArticleEditor({
           excerpt: form.excerpt,
           bodyText,
           existingCategories,
-          existingTags,
+          existingTags: existingTags.slice(0, 120),
           provider: aiProvider,
         }),
       })
@@ -206,10 +243,6 @@ export default function ArticleEditor({
     }
   }
 
-  function insertTagSnippet(snippet: string) {
-    update('contentHtml', `${form.contentHtml}${form.contentHtml ? '\n' : ''}${snippet}`)
-  }
-
   async function handleUploadImage(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
@@ -227,30 +260,36 @@ export default function ArticleEditor({
         if (!form.mainImageAlt && form.title) {
           update('mainImageAlt', form.title)
         }
-        setMessage({type: 'ok', text: 'Gambar berhasil diunggah ke server lokal.'})
+        setMessage({type: 'ok', text: 'Gambar utama berhasil diunggah ke server lokal.'})
       }
     } catch {
       setMessage({type: 'error', text: 'Gagal menghubungi server saat upload.'})
     } finally {
       setUploading(false)
+      e.target.value = ''
     }
   }
 
-  async function handleAddTag() {
-    const title = newTag.trim()
-    if (!title) return
-    const res = await fetch('/api/admin/tags', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({title}),
-    })
-    const data = await res.json().catch(() => ({}))
-    if (res.ok && data.tag) {
-      setTags((prev) => (prev.some((t) => t.id === data.tag.id) ? prev : [...prev, data.tag]))
-      if (!form.tagIds.includes(data.tag.id)) {
-        update('tagIds', [...form.tagIds, data.tag.id])
+  async function handleCreateTag(titleInput?: string) {
+    const title = (titleInput ?? tagSearch).trim()
+    if (!title || creatingTag) return
+    setCreatingTag(true)
+    try {
+      const res = await fetch('/api/admin/tags', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({title}),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.tag) {
+        setTags((prev) => (prev.some((t) => t.id === data.tag.id) ? prev : [data.tag, ...prev]))
+        if (!form.tagIds.includes(data.tag.id)) {
+          update('tagIds', [...form.tagIds, data.tag.id])
+        }
+        setTagSearch('')
       }
-      setNewTag('')
+    } finally {
+      setCreatingTag(false)
     }
   }
 
@@ -282,6 +321,7 @@ export default function ArticleEditor({
           metaTitle: form.metaTitle || null,
           metaDescription: form.metaDescription || null,
           noIndex: form.noIndex,
+          publishedAt: form.publishedAt ? new Date(form.publishedAt).toISOString() : undefined,
           categoryId: form.categoryId || null,
           authorId: form.authorId || null,
           tagIds: form.tagIds,
@@ -301,415 +341,564 @@ export default function ArticleEditor({
     }
   }
 
+  const activeCategoryName = categories.find((c) => c.id === form.categoryId)?.title || 'Berita'
+  const activeAuthorName = authors.find((a) => a.id === form.authorId)?.name || 'Redaksi Dataradio'
+
   return (
-    <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-      {/* Kolom Utama */}
-      <div className="lg:col-span-8 space-y-5">
-        {message && (
-          <div
-            role="alert"
-            className={
-              message.type === 'error'
-                ? 'bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3'
-                : 'bg-green-50 border border-green-200 text-green-700 text-sm px-4 py-3'
-            }
-          >
-            {message.text}
-          </div>
-        )}
-
-        <div className="bg-white border border-gray-200 p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-bold mb-1">Judul Berita *</label>
-            <input
-              type="text"
-              required
-              value={form.title}
-              onChange={(e) => update('title', e.target.value)}
-              placeholder="Contoh: Pemkot Depok Percepat Perbaikan Jalan Utama"
-              className="w-full border border-gray-300 px-3 py-2.5 text-base font-semibold focus:outline-none focus:border-brand"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">
-              Slug URL (kosongkan untuk otomatis dari judul)
-            </label>
-            <input
-              type="text"
-              value={form.slug}
-              onChange={(e) => update('slug', e.target.value)}
-              placeholder="pemkot-depok-percepat-perbaikan-jalan-utama"
-              className="w-full border border-gray-300 px-3 py-2 text-sm font-mono focus:outline-none focus:border-brand"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold mb-1">Ringkasan / Dek</label>
-            <textarea
-              rows={2}
-              value={form.excerpt}
-              onChange={(e) => update('excerpt', e.target.value)}
-              placeholder="Ringkasan singkat 1–2 kalimat untuk beranda dan Google."
-              className="w-full border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
-            />
-          </div>
-
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-              <label className="block text-sm font-bold">Isi Berita (HTML)</label>
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => insertTagSnippet('<p>Paragraf baru...</p>')}
-                  className="px-2 py-1 border border-gray-300 hover:bg-gray-100"
-                >
-                  + P
-                </button>
-                <button
-                  type="button"
-                  onClick={() => insertTagSnippet('<h2>Subjudul</h2>')}
-                  className="px-2 py-1 border border-gray-300 hover:bg-gray-100"
-                >
-                  + H2
-                </button>
-                <button
-                  type="button"
-                  onClick={() => insertTagSnippet('<blockquote>Kutipan penting...</blockquote>')}
-                  className="px-2 py-1 border border-gray-300 hover:bg-gray-100"
-                >
-                  + Quote
-                </button>
-                <button
-                  type="button"
-                  onClick={() => insertTagSnippet('<ul>\n  <li>Poin 1</li>\n  <li>Poin 2</li>\n</ul>')}
-                  className="px-2 py-1 border border-gray-300 hover:bg-gray-100"
-                >
-                  + List
-                </button>
-              </div>
-            </div>
-            <textarea
-              rows={16}
-              value={form.contentHtml}
-              onChange={(e) => update('contentHtml', e.target.value)}
-              placeholder="<p>Tulis isi berita di sini...</p>"
-              className="w-full border border-gray-300 px-3 py-2.5 text-sm font-mono leading-relaxed focus:outline-none focus:border-brand"
-            />
-          </div>
-        </div>
-
-        {/* SEO & Embed */}
-        <div className="bg-white border border-gray-200 p-6 space-y-4">
-          <h2 className="font-serif text-lg font-black">SEO &amp; Embed</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Meta Title</label>
-              <input
-                type="text"
-                value={form.metaTitle}
-                onChange={(e) => update('metaTitle', e.target.value)}
-                className="w-full border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Video YouTube URL</label>
-              <input
-                type="url"
-                value={form.videoEmbed}
-                onChange={(e) => update('videoEmbed', e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=..."
-                className="w-full border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Meta Description</label>
-            <textarea
-              rows={2}
-              value={form.metaDescription}
-              onChange={(e) => update('metaDescription', e.target.value)}
-              className="w-full border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">AI Insight / Sorotan Ringkas</label>
-            <textarea
-              rows={2}
-              value={form.aiInsight}
-              onChange={(e) => update('aiInsight', e.target.value)}
-              placeholder="Intisari berita untuk seksi Trending Insights di beranda."
-              className="w-full border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
-            />
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={form.noIndex}
-              onChange={(e) => update('noIndex', e.target.checked)}
-            />
-            Sembunyikan dari Google (`noindex`)
-          </label>
-        </div>
-      </div>
-
-      {/* Sidebar Kanan */}
-      <div className="lg:col-span-4 space-y-5">
-        <div className="bg-white border border-gray-200 p-5 space-y-4">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wide text-gray-600 mb-1">
-              Status
-            </label>
-            <select
-              value={form.status}
-              onChange={(e) => update('status', e.target.value as 'DRAFT' | 'PUBLISHED')}
-              className="w-full border border-gray-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:border-brand"
+    <>
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Kolom Utama Naskah */}
+        <div className="lg:col-span-8 space-y-6">
+          {message && (
+            <div
+              role="alert"
+              className={
+                message.type === 'error'
+                  ? 'rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3'
+                  : 'rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm px-4 py-3'
+              }
             >
-              <option value="DRAFT">Draft</option>
-              <option value="PUBLISHED">Published (Tayang)</option>
-            </select>
-          </div>
-
-          <div className="space-y-2 pt-2 border-t border-gray-100">
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input
-                type="checkbox"
-                checked={form.isHeadline}
-                onChange={(e) => update('isHeadline', e.target.checked)}
-              />
-              Jadikan Headline Utama
-            </label>
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input
-                type="checkbox"
-                checked={form.isTrending}
-                onChange={(e) => update('isTrending', e.target.checked)}
-              />
-              Tampilkan di Trending Insights
-            </label>
-          </div>
-
-          <div className="pt-2 flex flex-col gap-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full bg-brand hover:bg-brand-dark text-white font-bold py-2.5 text-sm transition-colors disabled:opacity-50"
-            >
-              {saving ? 'Menyimpan...' : isEdit ? 'Simpan Perubahan' : 'Simpan Berita'}
-            </button>
-            <Link
-              href="/admin"
-              className="w-full text-center border border-gray-300 hover:bg-gray-50 py-2 text-sm font-semibold text-gray-700"
-            >
-              Batal
-            </Link>
-          </div>
-        </div>
-
-        {/* Asisten AI Redaksi */}
-        <div className="bg-ink text-white p-5 space-y-3">
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-light">
-              ✨ Asisten AI Redaksi
-            </h3>
-            <p className="text-xs text-gray-300 mt-1">
-              Membantu penyuntingan, kategori/tag, dan insight tanpa menimpa naskah secara paksa.
-            </p>
-          </div>
-
-          <div>
-            <label htmlFor="ai-provider" className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
-              Provider AI
-            </label>
-            <select
-              id="ai-provider"
-              value={aiProvider}
-              onChange={(e) => setAiProvider(e.target.value as 'auto' | 'gemini' | 'anthropic')}
-              className="w-full bg-white/10 border border-white/20 text-white text-xs px-2.5 py-1.5 focus:outline-none focus:border-brand-light"
-            >
-              <option value="auto" className="text-ink">Otomatis (sesuai API key)</option>
-              <option value="gemini" className="text-ink">Google Gemini</option>
-              <option value="anthropic" className="text-ink">Anthropic Claude</option>
-            </select>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={handleAiImprove}
-              disabled={aiLoading !== null}
-              className="w-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold py-2 px-3 text-left transition-colors disabled:opacity-50"
-            >
-              {aiLoading === 'improve' ? 'Menganalisis naskah...' : '✨ Perbaiki Naskah (Saran)'}
-            </button>
-            <button
-              type="button"
-              onClick={handleAiTaxonomy}
-              disabled={aiLoading !== null}
-              className="w-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold py-2 px-3 text-left transition-colors disabled:opacity-50"
-            >
-              {aiLoading === 'taxonomy' ? 'Mencari kategori & tag...' : '🏷 Saran Kategori & Tag'}
-            </button>
-            <button
-              type="button"
-              onClick={handleAiInsight}
-              disabled={aiLoading !== null}
-              className="w-full bg-brand hover:bg-brand-dark text-white text-xs font-semibold py-2 px-3 text-left transition-colors disabled:opacity-50"
-            >
-              {aiLoading === 'insight' ? 'Membuat insight...' : '💡 Buat Insight AI'}
-            </button>
-          </div>
-
-          {aiSuggestions && (
-            <div className="bg-white text-ink p-3 text-xs leading-relaxed whitespace-pre-line">
-              <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-gray-200">
-                <strong className="uppercase tracking-wide text-[10px] text-brand">
-                  Saran Perbaikan AI
-                </strong>
-                <button
-                  type="button"
-                  onClick={() => setAiSuggestions(null)}
-                  className="text-gray-400 hover:text-ink font-bold"
-                  aria-label="Tutup saran AI"
-                >
-                  ×
-                </button>
-              </div>
-              {aiSuggestions}
+              {message.text}
             </div>
           )}
-        </div>
 
-        <div className="bg-white border border-gray-200 p-5 space-y-4">
-          <h3 className="text-xs font-bold uppercase tracking-wide text-gray-600">
-            Gambar Utama
-          </h3>
-          {form.mainImageUrl && (
-            <div className="aspect-[16/10] bg-gray-100 overflow-hidden">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={form.mainImageUrl}
-                alt={form.mainImageAlt || form.title}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          )}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            onChange={handleUploadImage}
-            disabled={uploading}
-            className="block w-full text-xs text-gray-600 file:mr-3 file:py-1.5 file:px-3 file:border-0 file:bg-brand file:text-white file:font-semibold hover:file:bg-brand-dark"
-          />
-          {uploading && <p className="text-xs text-gray-500">Mengunggah gambar...</p>}
-          <input
-            type="text"
-            value={form.mainImageUrl}
-            onChange={(e) => update('mainImageUrl', e.target.value)}
-            placeholder="Atau tempel URL gambar (/uploads/... atau https://...)"
-            className="w-full border border-gray-300 px-3 py-1.5 text-xs focus:outline-none focus:border-brand"
-          />
-          <input
-            type="text"
-            value={form.mainImageAlt}
-            onChange={(e) => update('mainImageAlt', e.target.value)}
-            placeholder="Alt text gambar (bagus untuk SEO)"
-            className="w-full border border-gray-300 px-3 py-1.5 text-xs focus:outline-none focus:border-brand"
-          />
-        </div>
-
-        <div className="bg-white border border-gray-200 p-5 space-y-4">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wide text-gray-600 mb-1">
-              Kategori
-            </label>
-            <select
-              value={form.categoryId}
-              onChange={(e) => update('categoryId', e.target.value)}
-              className="w-full border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
-            >
-              <option value="">— Tanpa Kategori —</option>
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.title}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wide text-gray-600 mb-1">
-              Penulis
-            </label>
-            <select
-              value={form.authorId}
-              onChange={(e) => update('authorId', e.target.value)}
-              className="w-full border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
-            >
-              <option value="">— Tanpa Penulis —</option>
-              {authors.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wide text-gray-600 mb-2">
-              Tag
-            </label>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {tags.map((tag) => {
-                const checked = form.tagIds.includes(tag.id)
-                return (
-                  <button
-                    key={tag.id}
-                    type="button"
-                    onClick={() =>
-                      update(
-                        'tagIds',
-                        checked
-                          ? form.tagIds.filter((id) => id !== tag.id)
-                          : [...form.tagIds, tag.id],
-                      )
-                    }
-                    className={
-                      checked
-                        ? 'text-xs px-2.5 py-1 bg-brand text-white font-semibold'
-                        : 'text-xs px-2.5 py-1 bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }
-                  >
-                    #{tag.title}
-                  </button>
-                )
-              })}
-            </div>
-            <div className="flex gap-2">
+          <div className="bg-white border border-slate-200/90 rounded-xl p-6 space-y-5 shadow-2xs">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Judul Berita *
+              </label>
               <input
                 type="text"
-                value={newTag}
-                onChange={(e) => setNewTag(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    handleAddTag()
-                  }
-                }}
-                placeholder="Tambah tag baru..."
-                className="flex-1 border border-gray-300 px-2.5 py-1.5 text-xs focus:outline-none focus:border-brand"
+                required
+                value={form.title}
+                onChange={(e) => update('title', e.target.value)}
+                placeholder="Contoh: Pemkot Depok Percepat Perbaikan Jalan Utama"
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-lg font-bold text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">
+                Slug URL (kosongkan agar dibuat otomatis dari judul)
+              </label>
+              <div className="flex items-center rounded-lg border border-slate-300 overflow-hidden focus-within:border-brand">
+                <span className="bg-slate-50 border-r border-slate-200 px-3 py-2 text-xs text-slate-500 font-mono shrink-0">
+                  /artikel/
+                </span>
+                <input
+                  type="text"
+                  value={form.slug}
+                  onChange={(e) => update('slug', e.target.value)}
+                  placeholder="pemkot-depok-percepat-perbaikan-jalan-utama"
+                  className="flex-1 px-3 py-2 text-xs sm:text-sm font-mono focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                  Ringkasan / Dek
+                </label>
+                <span className="text-[11px] text-slate-400">{form.excerpt.length}/600</span>
+              </div>
+              <textarea
+                rows={2}
+                value={form.excerpt}
+                onChange={(e) => update('excerpt', e.target.value)}
+                placeholder="Ringkasan singkat 1–2 kalimat untuk beranda dan hasil pencarian Google."
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Isi Berita
+              </label>
+              <RichTextEditor
+                value={form.contentHtml}
+                onChange={(html) => update('contentHtml', html)}
+              />
+            </div>
+          </div>
+
+          {/* SEO & Embed */}
+          <div className="bg-white border border-slate-200/90 rounded-xl p-6 space-y-4 shadow-2xs">
+            <h2 className="font-serif text-lg font-black text-ink">SEO, Insight &amp; Embed</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-600">Meta Title</label>
+                  <span className="text-[11px] text-slate-400">
+                    {form.metaTitle.length}/60 ideal
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  value={form.metaTitle}
+                  onChange={(e) => update('metaTitle', e.target.value)}
+                  placeholder="Kosongkan untuk pakai judul berita"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Video YouTube URL
+                </label>
+                <input
+                  type="url"
+                  value={form.videoEmbed}
+                  onChange={(e) => update('videoEmbed', e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
+                />
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-semibold text-slate-600">Meta Description</label>
+                <span className="text-[11px] text-slate-400">
+                  {form.metaDescription.length}/160 ideal
+                </span>
+              </div>
+              <textarea
+                rows={2}
+                value={form.metaDescription}
+                onChange={(e) => update('metaDescription', e.target.value)}
+                placeholder="Deskripsi singkat yang tampil di hasil pencarian Google."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                AI Insight / Sorotan Ringkas
+              </label>
+              <textarea
+                rows={2}
+                value={form.aiInsight}
+                onChange={(e) => update('aiInsight', e.target.value)}
+                placeholder="Intisari berita 1–2 kalimat untuk seksi Wawasan & Analisis di beranda."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-brand"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.noIndex}
+                onChange={(e) => update('noIndex', e.target.checked)}
+                className="rounded border-slate-300"
+              />
+              Sembunyikan dari mesin pencari (<code>noindex</code>)
+            </label>
+          </div>
+        </div>
+
+        {/* Sidebar Kanan */}
+        <div className="lg:col-span-4 space-y-5">
+          {/* Kartu Publikasi */}
+          <div className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 shadow-2xs">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Status Tayang
+              </label>
+              <select
+                value={form.status}
+                onChange={(e) => update('status', e.target.value as 'DRAFT' | 'PUBLISHED')}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold focus:outline-none focus:border-brand"
+              >
+                <option value="DRAFT">Draft (Belum Tayang)</option>
+                <option value="PUBLISHED">Published (Tayang di Situs)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Tanggal &amp; Jam Tayang
+              </label>
+              <input
+                type="datetime-local"
+                value={form.publishedAt}
+                onChange={(e) => update('publishedAt', e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-brand"
+              />
+              <p className="text-[11px] text-slate-400 mt-1">
+                Kosongkan untuk memakai waktu saat berita dipublikasikan.
+              </p>
+            </div>
+
+            <div className="space-y-2.5 pt-2 border-t border-slate-100">
+              <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.isHeadline}
+                  onChange={(e) => update('isHeadline', e.target.checked)}
+                />
+                Jadikan Headline Utama Beranda
+              </label>
+              <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.isTrending}
+                  onChange={(e) => update('isTrending', e.target.checked)}
+                />
+                Tampilkan di Wawasan &amp; Analisis
+              </label>
+            </div>
+
+            <div className="pt-2 flex flex-col gap-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full bg-brand hover:bg-brand-dark text-white font-bold py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {saving ? 'Menyimpan...' : isEdit ? 'Simpan Perubahan' : 'Simpan Berita'}
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(true)}
+                  className="text-center rounded-lg border border-brand/30 bg-brand/5 hover:bg-brand/10 py-2 text-xs font-bold text-brand transition-colors cursor-pointer"
+                >
+                  Pratinjau Penuh
+                </button>
+                <Link
+                  href="/admin"
+                  className="text-center rounded-lg border border-slate-300 hover:bg-slate-50 py-2 text-xs font-semibold text-slate-700 transition-colors"
+                >
+                  Batal
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Asisten AI Redaksi */}
+          <div className="bg-ink text-white rounded-xl p-5 space-y-3 shadow-2xs">
+            <div>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-brand-light">
+                Asisten AI Redaksi
+              </h3>
+              <p className="text-xs text-slate-300 mt-1">
+                Membantu penyuntingan, kategori/tag, dan insight tanpa menimpa naskah secara paksa.
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="ai-provider"
+                className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1"
+              >
+                Provider AI
+              </label>
+              <select
+                id="ai-provider"
+                value={aiProvider}
+                onChange={(e) => setAiProvider(e.target.value as 'auto' | 'gemini' | 'anthropic')}
+                className="w-full rounded-lg bg-white/10 border border-white/20 text-white text-xs px-2.5 py-1.5 focus:outline-none focus:border-brand-light"
+              >
+                <option value="auto" className="text-ink">
+                  Otomatis (sesuai API key)
+                </option>
+                <option value="gemini" className="text-ink">
+                  Google Gemini
+                </option>
+                <option value="anthropic" className="text-ink">
+                  Anthropic Claude
+                </option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-2">
               <button
                 type="button"
-                onClick={handleAddTag}
-                className="bg-ink text-white px-3 py-1.5 text-xs font-semibold"
+                onClick={handleAiImprove}
+                disabled={aiLoading !== null}
+                className="w-full rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold py-2 px-3 text-left transition-colors disabled:opacity-50 cursor-pointer"
               >
-                Tambah
+                {aiLoading === 'improve' ? 'Menganalisis naskah...' : 'Perbaiki Naskah (Saran)'}
               </button>
+              <button
+                type="button"
+                onClick={handleAiTaxonomy}
+                disabled={aiLoading !== null}
+                className="w-full rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold py-2 px-3 text-left transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {aiLoading === 'taxonomy' ? 'Mencari kategori & tag...' : 'Saran Kategori & Tag'}
+              </button>
+              <button
+                type="button"
+                onClick={handleAiInsight}
+                disabled={aiLoading !== null}
+                className="w-full rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold py-2 px-3 text-left transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {aiLoading === 'insight' ? 'Membuat insight...' : 'Buat Insight AI'}
+              </button>
+            </div>
+
+            {aiSuggestions && (
+              <div className="rounded-lg bg-white text-ink p-3 text-xs leading-relaxed whitespace-pre-line">
+                <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-200">
+                  <strong className="uppercase tracking-wide text-[10px] text-brand">
+                    Saran Perbaikan AI
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => setAiSuggestions(null)}
+                    className="text-slate-400 hover:text-ink font-bold cursor-pointer"
+                    aria-label="Tutup saran AI"
+                  >
+                    ×
+                  </button>
+                </div>
+                {aiSuggestions}
+              </div>
+            )}
+          </div>
+
+          {/* Gambar Utama */}
+          <div className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-3.5 shadow-2xs">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Gambar Utama
+            </h3>
+            {form.mainImageUrl && (
+              <div className="aspect-[16/10] rounded-lg bg-slate-100 overflow-hidden ring-1 ring-black/5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={form.mainImageUrl}
+                  alt={form.mainImageAlt || form.title}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={handleUploadImage}
+              disabled={uploading}
+              className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-brand file:text-white file:font-semibold hover:file:bg-brand-dark"
+            />
+            {uploading && <p className="text-xs text-slate-500">Mengunggah gambar...</p>}
+            <input
+              type="text"
+              value={form.mainImageUrl}
+              onChange={(e) => update('mainImageUrl', e.target.value)}
+              placeholder="Atau tempel URL gambar (/uploads/... atau https://...)"
+              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:border-brand"
+            />
+            <input
+              type="text"
+              value={form.mainImageAlt}
+              onChange={(e) => update('mainImageAlt', e.target.value)}
+              placeholder="Alt text / keterangan foto (bagus untuk SEO)"
+              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:border-brand"
+            />
+          </div>
+
+          {/* Kategori, Penulis & Tag Picker dengan Pencarian */}
+          <div className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 shadow-2xs">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Kategori
+              </label>
+              <select
+                value={form.categoryId}
+                onChange={(e) => update('categoryId', e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:border-brand"
+              >
+                <option value="">— Tanpa Kategori —</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Penulis / Wartawan
+              </label>
+              <select
+                value={form.authorId}
+                onChange={(e) => update('authorId', e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:border-brand"
+              >
+                <option value="">— Tanpa Penulis —</option>
+                {authors.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Pemilih Tag dengan pencarian — aman untuk ribuan tag */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                  Tag ({selectedTags.length} dipilih)
+                </label>
+                <span className="text-[11px] text-slate-400">
+                  {tags.length.toLocaleString('id-ID')} tersedia
+                </span>
+              </div>
+
+              {/* Tag terpilih */}
+              {selectedTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mb-2.5">
+                  {selectedTags.map((tag) => (
+                    <span
+                      key={tag.id}
+                      className="inline-flex items-center gap-1 rounded-full bg-brand text-white text-xs font-semibold px-2.5 py-1"
+                    >
+                      #{tag.title}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          update(
+                            'tagIds',
+                            form.tagIds.filter((id) => id !== tag.id),
+                          )
+                        }
+                        aria-label={`Hapus tag ${tag.title}`}
+                        className="hover:text-blue-200 font-bold ml-0.5 cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Kotak cari / buat tag baru */}
+              <div className="flex gap-2 mb-2.5">
+                <input
+                  type="text"
+                  value={tagSearch}
+                  onChange={(e) => setTagSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      if (matchingTags.length === 1 && !tagSearch.trim()) return
+                      if (!exactTagExists && tagSearch.trim()) {
+                        handleCreateTag()
+                      } else if (matchingTags[0]) {
+                        update('tagIds', [...form.tagIds, matchingTags[0].id])
+                        setTagSearch('')
+                      }
+                    }
+                  }}
+                  placeholder="Cari tag atau ketik tag baru..."
+                  className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:border-brand"
+                />
+                {tagSearch.trim() && !exactTagExists && (
+                  <button
+                    type="button"
+                    disabled={creatingTag}
+                    onClick={() => handleCreateTag()}
+                    className="bg-ink hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    {creatingTag ? '...' : '+ Buat'}
+                  </button>
+                )}
+              </div>
+
+              {/* Daftar saran tag maksimal 12 item */}
+              <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 rounded-lg bg-slate-50 border border-slate-200/80">
+                {matchingTags.length === 0 ? (
+                  <p className="text-[11px] text-slate-400 px-1 py-0.5">
+                    {tagSearch.trim()
+                      ? `Tag "${tagSearch.trim()}" belum ada — klik "+ Buat" untuk menambahkannya.`
+                      : 'Semua tag yang ditampilkan sudah dipilih.'}
+                  </p>
+                ) : (
+                  matchingTags.map((tag) => (
+                    <button
+                      key={tag.id}
+                      type="button"
+                      onClick={() => {
+                        update('tagIds', [...form.tagIds, tag.id])
+                        setTagSearch('')
+                      }}
+                      className="text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-brand hover:text-brand transition-colors cursor-pointer"
+                    >
+                      + #{tag.title}
+                    </button>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </form>
+      </form>
+
+      {/* Modal Pratinjau Penuh Berita */}
+      {previewOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-ink/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-3xl w-full max-h-[88vh] overflow-y-auto shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200 px-6 py-3.5 flex items-center justify-between">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-brand">
+                Pratinjau Artikel Redaksi
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                className="text-xs font-bold text-slate-600 hover:text-ink px-3 py-1 rounded-md border border-slate-200 cursor-pointer"
+              >
+                Tutup ✕
+              </button>
+            </div>
+
+            <article className="p-6 sm:p-8">
+              <span className="inline-block bg-brand text-white text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-sm mb-3">
+                {activeCategoryName}
+              </span>
+              <h1 className="font-serif text-2xl sm:text-3xl font-black leading-tight text-ink">
+                {form.title || '(Judul berita belum diisi)'}
+              </h1>
+              {form.excerpt && (
+                <p className="mt-3 text-base text-slate-600 leading-relaxed">{form.excerpt}</p>
+              )}
+              <p className="mt-3 text-xs text-slate-500 pb-4 border-b border-slate-200">
+                Oleh <strong className="text-slate-700">{activeAuthorName}</strong> ·{' '}
+                {form.publishedAt
+                  ? new Date(form.publishedAt).toLocaleString('id-ID')
+                  : 'Waktu tayang otomatis'}
+              </p>
+
+              {form.mainImageUrl && (
+                <figure className="my-6">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={form.mainImageUrl}
+                    alt={form.mainImageAlt || form.title}
+                    className="w-full rounded-xl object-cover max-h-[420px]"
+                  />
+                  {form.mainImageAlt && (
+                    <figcaption className="text-xs text-slate-500 mt-2">
+                      {form.mainImageAlt}
+                    </figcaption>
+                  )}
+                </figure>
+              )}
+
+              <div
+                className="prose prose-slate max-w-none"
+                dangerouslySetInnerHTML={{
+                  __html: sanitizeArticleHtml(
+                    form.contentHtml || '<p class="text-slate-400">(Isi berita masih kosong)</p>',
+                  ),
+                }}
+              />
+            </article>
+          </div>
+        </div>
+      )}
+    </>
   )
 }

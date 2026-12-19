@@ -1,32 +1,37 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import {imageUrl} from '@/lib/sanity'
+import {formatDateShort} from '@/lib/utils'
 import type {CategoryGroup} from '@/types'
 
-// Satu kategori = satu kolom mandiri: artikel pertama tampil dengan gambar,
-// sisanya teks saja dipisah garis tipis. Dipakai berdampingan (2 kategori BEDA
-// per baris) di homepage -- bukan 1 kategori yang artikelnya dipecah jadi grid,
-// seperti CategorySection versi sebelumnya.
+// Satu kategori = satu kolom editorial seimbang: 1 artikel utama bergambar +
+// maks 3 judul berita berikutnya dengan tanggal terbit, tanpa mengulang label
+// kategori yang sudah tertera di judul kolom.
 export default function CategoryColumn({category}: {category: CategoryGroup}) {
   if (!category.posts || category.posts.length === 0) return null
-  const [first, ...rest] = category.posts
-  const firstImage = imageUrl(first.mainImage, 600, 375)
+  const [first, ...rest] = category.posts.slice(0, 4)
+  const firstImage = imageUrl(first.mainImage, 640, 400)
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="font-serif text-2xl font-black tracking-tight">{category.title}</h2>
+    <div className="flex flex-col">
+      <div className="flex items-center justify-between pb-2.5 mb-4 border-b-2 border-ink">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="inline-block w-1.5 h-4 bg-brand rounded-xs shrink-0" aria-hidden="true" />
+          <h2 className="font-serif text-lg font-black uppercase tracking-wide text-ink truncate">
+            {category.title}
+          </h2>
+        </div>
         <Link
           href={`/kategori/${category.slug}`}
-          className="text-xs font-bold uppercase text-brand hover:underline shrink-0"
+          className="text-xs font-bold uppercase tracking-wide text-brand hover:underline shrink-0"
         >
-          Lihat Semua →
+          Semua →
         </Link>
       </div>
 
-      <article className="group mb-4">
-        <Link href={`/artikel/${first.slug}`}>
-          <div className="relative w-full aspect-[16/10] mb-3 overflow-hidden bg-gray-100">
+      <article className="group mb-3">
+        <Link href={`/artikel/${first.slug}`} className="block">
+          <div className="relative w-full aspect-[16/10] mb-3 rounded-xl overflow-hidden bg-slate-100 ring-1 ring-black/5">
             {firstImage && (
               <Image
                 src={firstImage}
@@ -37,29 +42,40 @@ export default function CategoryColumn({category}: {category: CategoryGroup}) {
               />
             )}
           </div>
-          <span className="text-xs font-bold uppercase tracking-wide text-brand">
-            {first.category?.title}
-          </span>
-          <h3 className="font-serif text-lg font-black leading-snug mt-1 group-hover:text-brand transition-colors">
+          {first.publishedAt && (
+            <time dateTime={first.publishedAt} className="block text-[11px] font-medium text-slate-500 mb-1">
+              {formatDateShort(first.publishedAt)}
+            </time>
+          )}
+          <h3 className="font-serif text-[17px] font-black leading-snug text-ink group-hover:text-brand transition-colors line-clamp-3">
             {first.title}
           </h3>
+          {first.excerpt && (
+            <p className="mt-1.5 text-xs text-slate-600 leading-relaxed line-clamp-2">
+              {first.excerpt}
+            </p>
+          )}
         </Link>
       </article>
 
-      <div className="flex flex-col">
-        {rest.map((post) => (
-          <article key={post._id} className="pt-4 mt-4 border-t border-gray-200">
-            <Link href={`/artikel/${post.slug}`} className="group">
-              <span className="text-xs font-bold uppercase tracking-wide text-brand">
-                {post.category?.title}
-              </span>
-              <h3 className="font-serif font-bold leading-snug mt-1 group-hover:text-brand transition-colors">
-                {post.title}
-              </h3>
-            </Link>
-          </article>
-        ))}
-      </div>
+      {rest.length > 0 && (
+        <div className="flex flex-col divide-y divide-slate-200/80 border-t border-slate-200/80">
+          {rest.map((post) => (
+            <article key={post._id} className="py-3 last:pb-0">
+              <Link href={`/artikel/${post.slug}`} className="group block">
+                {post.publishedAt && (
+                  <time dateTime={post.publishedAt} className="block text-[11px] text-slate-500 mb-0.5">
+                    {formatDateShort(post.publishedAt)}
+                  </time>
+                )}
+                <h3 className="font-serif text-sm font-bold leading-snug text-ink group-hover:text-brand transition-colors line-clamp-2">
+                  {post.title}
+                </h3>
+              </Link>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

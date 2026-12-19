@@ -29,7 +29,7 @@ export default function MobileMenu({categories}: {categories: Category[]}) {
       {open && (
         <nav
           id="mobile-menu"
-          className="absolute left-0 right-0 top-full bg-white border-b border-gray-200 px-4 py-4 flex flex-col gap-3 z-50"
+          className="absolute left-0 right-0 top-full max-h-[75vh] overflow-y-auto bg-white border-b border-gray-200 px-4 py-4 flex flex-col gap-3 z-50 shadow-md"
         >
           {categories.map((cat) => (
             <Link

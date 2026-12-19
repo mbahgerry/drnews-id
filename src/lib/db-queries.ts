@@ -26,12 +26,18 @@ type CardRow = {
   category: {title: string; slug: string} | null
 }
 
+function cleanExcerpt(text: string): string {
+  return text
+    .replace(/^(?:dataradio\.id|dr\s*news)\s*[|–—:-]\s*/i, '')
+    .trim()
+}
+
 function mapCard(row: CardRow): ArticleCard {
   return {
     _id: row.id,
     title: row.title,
     slug: row.slug,
-    excerpt: row.excerpt,
+    excerpt: cleanExcerpt(row.excerpt),
     mainImage: row.mainImageUrl ? {url: row.mainImageUrl, alt: row.mainImageAlt || row.title} : null,
     publishedAt: (row.publishedAt ?? new Date()).toISOString(),
     author: row.author,
@@ -40,10 +46,43 @@ function mapCard(row: CardRow): ArticleCard {
 }
 
 export async function getCategories() {
-  return prisma.category.findMany({
-    orderBy: [{sortOrder: 'asc'}, {title: 'asc'}],
-    select: {id: true, title: true, slug: true, description: true, sortOrder: true},
+  const rows = await prisma.category.findMany({
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      description: true,
+      sortOrder: true,
+      _count: {
+        select: {
+          articles: {where: {status: ArticleStatus.PUBLISHED}},
+        },
+      },
+    },
   })
+
+  // Kategori utama yang diberi sortOrder > 0 selalu di depan (urut sortOrder asc).
+  // Sisanya (sortOrder === 0, mis. hasil impor WordPress) hanya ditampilkan di navigasi
+  // jika punya artikel terbit, diurutkan dari yang paling banyak artikelnya.
+  return rows
+    .filter((row) => row.sortOrder > 0 || row._count.articles > 0)
+    .sort((a, b) => {
+      const aPrimary = a.sortOrder > 0
+      const bPrimary = b.sortOrder > 0
+      if (aPrimary && bPrimary) {
+        return a.sortOrder - b.sortOrder || a.title.localeCompare(b.title)
+      }
+      if (aPrimary) return -1
+      if (bPrimary) return 1
+      return b._count.articles - a._count.articles || a.title.localeCompare(b.title)
+    })
+    .map((row) => ({
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      description: row.description,
+      sortOrder: row.sortOrder,
+    }))
 }
 
 export async function getBreakingNews() {
@@ -75,7 +114,7 @@ export async function getHomepageData(): Promise<{
     prisma.article.findMany({
       where: publishedWhere,
       orderBy: {publishedAt: 'desc'},
-      take: 6,
+      take: 24,
       select: cardSelect,
     }),
     prisma.category.findMany({
@@ -104,13 +143,28 @@ export async function getHomepageData(): Promise<{
   }
 }
 
-export async function getTrendingPosts(limit = 5): Promise<ArticleCard[]> {
+export async function getTrendingPosts(limit = 5, excludeIds: string[] = []): Promise<ArticleCard[]> {
   const rows = await prisma.article.findMany({
-    where: {status: ArticleStatus.PUBLISHED},
+    where: {
+      status: ArticleStatus.PUBLISHED,
+      ...(excludeIds.length > 0 ? {id: {notIn: excludeIds}} : {}),
+    },
     orderBy: [{viewCount: 'desc'}, {publishedAt: 'desc'}],
     take: limit,
     select: cardSelect,
   })
+  if (rows.length < limit && excludeIds.length > 0) {
+    const fallback = await prisma.article.findMany({
+      where: {
+        status: ArticleStatus.PUBLISHED,
+        id: {notIn: rows.map((r) => r.id)},
+      },
+      orderBy: [{viewCount: 'desc'}, {publishedAt: 'desc'}],
+      take: limit - rows.length,
+      select: cardSelect,
+    })
+    return [...rows, ...fallback].map(mapCard)
+  }
   return rows.map(mapCard)
 }
 

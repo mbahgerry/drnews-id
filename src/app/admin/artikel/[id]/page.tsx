@@ -54,6 +54,7 @@ export default async function EditArticlePage({
             noIndex: article.noIndex,
             categoryId: article.categoryId || '',
             authorId: article.authorId || '',
+            publishedAt: article.publishedAt ? article.publishedAt.toISOString() : '',
             tagIds: article.tags.map((t) => t.id),
           }}
           categories={categories}
