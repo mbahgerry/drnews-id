@@ -1,11 +1,9 @@
 import {NextRequest, NextResponse} from 'next/server'
-import {callClaude} from '@/lib/anthropic'
+import {callAI} from '@/lib/ai'
 import {guardAiRequest, capText} from '@/lib/api-guard'
 
-// Dipanggil dari Studio (custom document action "Buat Insight AI").
-// Menghasilkan SATU kalimat singkat yang akan tampil di section "Berita dan
-// Wawasan yang Sedang Tren" di homepage -- bukan ringkasan artikel, tapi lebih
-// ke "kenapa ini penting/menarik bagi pembaca", gaya penulisan yang mengundang klik.
+// Dipanggil dari Studio atau panel /admin ("Buat Insight AI").
+// Menghasilkan SATU kalimat singkat untuk section "Berita dan Wawasan yang Sedang Tren".
 export async function POST(req: NextRequest) {
   const blocked = guardAiRequest(req)
   if (blocked) return NextResponse.json({message: blocked.message}, {status: blocked.status})
@@ -31,9 +29,9 @@ tanpa tanda kutip, tanpa penjelasan tambahan.`
 Ringkasan: ${excerpt || '(tanpa ringkasan)'}
 Isi artikel (potongan awal): ${bodyText.slice(0, 1000)}`
 
-    const insight = await callClaude(system, userMessage, 100)
+    const {text: insight, provider} = await callAI(system, userMessage, 150, raw?.provider)
 
-    return NextResponse.json({insight: insight.trim()})
+    return NextResponse.json({insight: insight.trim(), provider})
   } catch (err: any) {
     console.error(err)
     return NextResponse.json({message: err.message || 'Terjadi kesalahan saat memanggil AI'}, {status: 500})

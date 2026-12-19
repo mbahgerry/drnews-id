@@ -309,3 +309,22 @@ export async function getSitemapData() {
     authors,
   }
 }
+
+export async function getNewsSitemapPosts() {
+  const twoDaysAgo = new Date(Date.now() - 48 * 60 * 60 * 1000)
+  const posts = await prisma.article.findMany({
+    where: {
+      status: ArticleStatus.PUBLISHED,
+      noIndex: false,
+      publishedAt: {gte: twoDaysAgo},
+    },
+    orderBy: {publishedAt: 'desc'},
+    take: 1000,
+    select: {slug: true, title: true, publishedAt: true},
+  })
+  return posts.map((p) => ({
+    slug: p.slug,
+    title: p.title,
+    publishedAt: (p.publishedAt ?? new Date()).toISOString(),
+  }))
+}

@@ -68,10 +68,142 @@ export default function ArticleEditor({
   const [newTag, setNewTag] = useState('')
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [aiLoading, setAiLoading] = useState<'improve' | 'taxonomy' | 'insight' | null>(null)
+  const [aiProvider, setAiProvider] = useState<'auto' | 'gemini' | 'anthropic'>('auto')
+  const [aiSuggestions, setAiSuggestions] = useState<string | null>(null)
   const [message, setMessage] = useState<{type: 'error' | 'ok'; text: string} | null>(null)
 
   function update<K extends keyof EditableArticle>(key: K, value: EditableArticle[K]) {
     setForm((prev) => ({...prev, [key]: value}))
+  }
+
+  function getPlainBody(): string {
+    return form.contentHtml
+      .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  }
+
+  async function handleAiImprove() {
+    const bodyText = getPlainBody()
+    if (!bodyText) {
+      setMessage({type: 'error', text: 'Isi berita masih kosong — belum ada teks untuk dianalisis AI.'})
+      return
+    }
+    setAiLoading('improve')
+    setMessage(null)
+    try {
+      const res = await fetch('/api/ai/improve', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({title: form.title, excerpt: form.excerpt, bodyText, provider: aiProvider}),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setMessage({type: 'error', text: data.message || 'Gagal meminta saran AI.'})
+      } else {
+        setAiSuggestions(data.suggestions || 'Tidak ada saran tambahan.')
+        setMessage({type: 'ok', text: `Saran perbaikan siap (${data.provider || aiProvider}) — lihat panel di kanan.`})
+      }
+    } catch {
+      setMessage({type: 'error', text: 'Tidak dapat menghubungi endpoint AI.'})
+    } finally {
+      setAiLoading(null)
+    }
+  }
+
+  async function handleAiTaxonomy() {
+    const bodyText = getPlainBody()
+    if (!form.title.trim() && !bodyText) {
+      setMessage({type: 'error', text: 'Isi judul atau isi berita terlebih dahulu.'})
+      return
+    }
+    setAiLoading('taxonomy')
+    setMessage(null)
+    try {
+      const existingCategories = categories.map((c) => c.title).filter((t): t is string => Boolean(t))
+      const existingTags = tags.map((t) => t.title).filter((t): t is string => Boolean(t))
+      const res = await fetch('/api/ai/suggest-taxonomy', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          title: form.title,
+          excerpt: form.excerpt,
+          bodyText,
+          existingCategories,
+          existingTags,
+          provider: aiProvider,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setMessage({type: 'error', text: data.message || 'Gagal meminta saran kategori/tag.'})
+      } else {
+        const applied: string[] = []
+        if (data.category) {
+          const matchedCat = categories.find((c) => c.title === data.category)
+          if (matchedCat) {
+            update('categoryId', matchedCat.id)
+            applied.push(`Kategori: ${matchedCat.title}`)
+          }
+        }
+        if (Array.isArray(data.tags) && data.tags.length > 0) {
+          const matchedTagIds = data.tags
+            .map((name: string) => tags.find((t) => t.title === name)?.id)
+            .filter((id: string | undefined): id is string => Boolean(id))
+          if (matchedTagIds.length > 0) {
+            const merged = Array.from(new Set([...form.tagIds, ...matchedTagIds]))
+            update('tagIds', merged)
+            applied.push(`Tag: ${data.tags.join(', ')}`)
+          }
+        }
+        setMessage({
+          type: 'ok',
+          text:
+            applied.length > 0
+              ? `Saran ${data.provider || aiProvider} diterapkan (${applied.join(' | ')}).`
+              : 'AI tidak menemukan kategori/tag yang cocok dari daftar saat ini.',
+        })
+      }
+    } catch {
+      setMessage({type: 'error', text: 'Tidak dapat menghubungi endpoint AI.'})
+    } finally {
+      setAiLoading(null)
+    }
+  }
+
+  async function handleAiInsight() {
+    if (!form.title.trim()) {
+      setMessage({type: 'error', text: 'Judul berita wajib diisi untuk membuat Insight AI.'})
+      return
+    }
+    setAiLoading('insight')
+    setMessage(null)
+    try {
+      const res = await fetch('/api/ai/insight', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          title: form.title,
+          excerpt: form.excerpt,
+          bodyText: getPlainBody(),
+          provider: aiProvider,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setMessage({type: 'error', text: data.message || 'Gagal membuat Insight AI.'})
+      } else if (data.insight) {
+        update('aiInsight', data.insight)
+        setMessage({type: 'ok', text: `Insight AI berhasil dibuat (${data.provider || aiProvider}).`})
+      }
+    } catch {
+      setMessage({type: 'error', text: 'Tidak dapat menghubungi endpoint AI.'})
+    } finally {
+      setAiLoading(null)
+    }
   }
 
   function insertTagSnippet(snippet: string) {
@@ -372,6 +504,80 @@ export default function ArticleEditor({
               Batal
             </Link>
           </div>
+        </div>
+
+        {/* Asisten AI Redaksi */}
+        <div className="bg-ink text-white p-5 space-y-3">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-light">
+              ✨ Asisten AI Redaksi
+            </h3>
+            <p className="text-xs text-gray-300 mt-1">
+              Membantu penyuntingan, kategori/tag, dan insight tanpa menimpa naskah secara paksa.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="ai-provider" className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
+              Provider AI
+            </label>
+            <select
+              id="ai-provider"
+              value={aiProvider}
+              onChange={(e) => setAiProvider(e.target.value as 'auto' | 'gemini' | 'anthropic')}
+              className="w-full bg-white/10 border border-white/20 text-white text-xs px-2.5 py-1.5 focus:outline-none focus:border-brand-light"
+            >
+              <option value="auto" className="text-ink">Otomatis (sesuai API key)</option>
+              <option value="gemini" className="text-ink">Google Gemini</option>
+              <option value="anthropic" className="text-ink">Anthropic Claude</option>
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={handleAiImprove}
+              disabled={aiLoading !== null}
+              className="w-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold py-2 px-3 text-left transition-colors disabled:opacity-50"
+            >
+              {aiLoading === 'improve' ? 'Menganalisis naskah...' : '✨ Perbaiki Naskah (Saran)'}
+            </button>
+            <button
+              type="button"
+              onClick={handleAiTaxonomy}
+              disabled={aiLoading !== null}
+              className="w-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold py-2 px-3 text-left transition-colors disabled:opacity-50"
+            >
+              {aiLoading === 'taxonomy' ? 'Mencari kategori & tag...' : '🏷 Saran Kategori & Tag'}
+            </button>
+            <button
+              type="button"
+              onClick={handleAiInsight}
+              disabled={aiLoading !== null}
+              className="w-full bg-brand hover:bg-brand-dark text-white text-xs font-semibold py-2 px-3 text-left transition-colors disabled:opacity-50"
+            >
+              {aiLoading === 'insight' ? 'Membuat insight...' : '💡 Buat Insight AI'}
+            </button>
+          </div>
+
+          {aiSuggestions && (
+            <div className="bg-white text-ink p-3 text-xs leading-relaxed whitespace-pre-line">
+              <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-gray-200">
+                <strong className="uppercase tracking-wide text-[10px] text-brand">
+                  Saran Perbaikan AI
+                </strong>
+                <button
+                  type="button"
+                  onClick={() => setAiSuggestions(null)}
+                  className="text-gray-400 hover:text-ink font-bold"
+                  aria-label="Tutup saran AI"
+                >
+                  ×
+                </button>
+              </div>
+              {aiSuggestions}
+            </div>
+          )}
         </div>
 
         <div className="bg-white border border-gray-200 p-5 space-y-4">

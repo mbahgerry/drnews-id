@@ -18,11 +18,23 @@ export default function Footer() {
           />
         </Link>
         <p className="text-sm text-gray-400 mb-4">
-          © {new Date().getFullYear()} Dataradio.id — Portal Berita Terkini
+          © {new Date().getFullYear()} Dataradio.id — Berita Lokal Kota Depok, Nasional &amp; Internasional
         </p>
-        <nav className="flex gap-4 text-xs text-gray-400">
+        <nav className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-gray-400">
           <Link href="/artikel" className="hover:text-white">
             Semua Artikel
+          </Link>
+          <Link href="/tentang" className="hover:text-white">
+            Tentang &amp; Redaksi
+          </Link>
+          <Link href="/pedoman-media-siber" className="hover:text-white">
+            Pedoman Media Siber
+          </Link>
+          <Link href="/kontak" className="hover:text-white">
+            Kontak &amp; Hak Jawab
+          </Link>
+          <Link href="/kebijakan-privasi" className="hover:text-white">
+            Kebijakan Privasi
           </Link>
           <Link href="/admin" className="hover:text-white">
             Panel Redaksi

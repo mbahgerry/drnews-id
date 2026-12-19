@@ -17,6 +17,10 @@ export async function GET() {
   const allUrls: UrlEntry[] = [
     {loc: SITE_URL, priority: '1.0'},
     {loc: `${SITE_URL}/artikel`, priority: '0.8'},
+    {loc: `${SITE_URL}/tentang`, priority: '0.6'},
+    {loc: `${SITE_URL}/pedoman-media-siber`, priority: '0.6'},
+    {loc: `${SITE_URL}/kontak`, priority: '0.6'},
+    {loc: `${SITE_URL}/kebijakan-privasi`, priority: '0.4'},
     ...categories.map((c) => ({loc: `${SITE_URL}/kategori/${c.slug}`, priority: '0.7'})),
     ...posts.map((p) => ({
       loc: `${SITE_URL}/artikel/${p.slug}`,
