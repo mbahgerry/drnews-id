@@ -11,6 +11,24 @@ type SeoInput = {
   seo?: {metaTitle?: string; metaDescription?: string; noIndex?: boolean}
 }
 
+function toAbsoluteOgImage(rawUrl: string | null): string | undefined {
+  if (!rawUrl) return undefined
+  if (rawUrl.startsWith('/uploads/')) {
+    const sep = rawUrl.includes('?') ? '&' : '?'
+    return `${SITE_URL}${rawUrl}${sep}og=1`
+  }
+  if (rawUrl.startsWith('/')) {
+    return `${SITE_URL}${rawUrl}`
+  }
+  return rawUrl
+}
+
+function cleanMetaDescription(input: string): string {
+  return input
+    .replace(/^(?:dataradio\.id|dr\s*news)\s*[|–—:-]\s*/i, '')
+    .trim()
+}
+
 // Fungsi tunggal untuk generate <Metadata> Next.js secara konsisten di semua halaman detail.
 // Prioritas: field seo.metaTitle/metaDescription kalau diisi editor, fallback ke title/excerpt.
 //
@@ -19,9 +37,9 @@ type SeoInput = {
 // Kalau ditempel lagi di sini, judul tab jadi dobel: "Judul — Dataradio.id — Dataradio.id".
 export function buildMetadata({title, excerpt, mainImage, slug, path = 'artikel', seo}: SeoInput): Metadata {
   const metaTitle = seo?.metaTitle || title
-  const metaDescription = seo?.metaDescription || excerpt || SITE_DESCRIPTION
+  const metaDescription = cleanMetaDescription(seo?.metaDescription || excerpt || SITE_DESCRIPTION)
   const url = `${SITE_URL}/${path}/${slug}`
-  const ogImage = imageUrl(mainImage, 1200, 630) ?? undefined
+  const ogImage = toAbsoluteOgImage(imageUrl(mainImage, 1200, 630))
 
   return {
     title: metaTitle,
@@ -34,7 +52,9 @@ export function buildMetadata({title, excerpt, mainImage, slug, path = 'artikel'
       url,
       siteName: SITE_NAME,
       type: 'article',
-      images: ogImage ? [{url: ogImage, width: 1200, height: 630}] : undefined,
+      images: ogImage
+        ? [{url: ogImage, secureUrl: ogImage, width: 1200, height: 630, type: 'image/jpeg', alt: metaTitle}]
+        : undefined,
       locale: 'id_ID',
     },
     twitter: {

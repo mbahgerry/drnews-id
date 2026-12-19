@@ -27,8 +27,12 @@ export const metadata: Metadata = {
     url: SITE_URL,
     title: SITE_NAME,
     description: SITE_DESCRIPTION,
+    images: [{url: `${SITE_URL}/images/logo-drnews.png`, alt: SITE_NAME}],
   },
-  twitter: {card: 'summary_large_image'},
+  twitter: {
+    card: 'summary_large_image',
+    images: [`${SITE_URL}/images/logo-drnews.png`],
+  },
 }
 
 export const viewport: Viewport = {
