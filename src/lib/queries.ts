@@ -53,6 +53,9 @@ export const HOMEPAGE_QUERY = /* groq */ `{
   "headline": *[_type == "post" && isHeadline == true] | order(publishedAt desc)[0]{
     ${articleCardFields}
   },
+  "latestPosts": *[_type == "post"] | order(publishedAt desc)[0...6]{
+    ${articleCardFields}
+  },
   "categories": *[_type == "category"] | order(title asc){
     title,
     "slug": slug.current,

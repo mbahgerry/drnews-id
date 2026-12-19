@@ -11,7 +11,7 @@ export default function BreakingNews({items}: {items: Item[]}) {
         <span className="text-xs font-black uppercase tracking-wider shrink-0 bg-brand text-white px-2 py-0.5 rounded">
           Breaking
         </span>
-        <div className="flex gap-8 text-sm font-medium overflow-x-auto whitespace-nowrap">
+        <div className="flex flex-1 min-w-0 gap-8 text-sm font-medium overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* key memakai _key dari Sanity (stabil per item) -- kalau editor menyisipkan
               item baru di tengah daftar, index array akan menggeser semua key sesudahnya
               dan React salah mencocokkan elemen lama dengan konten baru. */}
