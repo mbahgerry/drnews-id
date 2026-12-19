@@ -1,16 +1,11 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import {client, imageUrl} from '@/lib/sanity'
-import {TRENDING_INSIGHTS_QUERY} from '@/lib/queries'
-import type {TrendingInsight} from '@/types'
+import {imageUrl} from '@/lib/sanity'
+import {getTrendingInsights} from '@/lib/db-queries'
 
 // Section AI-powered di homepage: "Berita dan Wawasan yang Sedang Tren".
-// Beda dari section kategori biasa -- di sini yang ditampilkan bukan excerpt artikel,
-// tapi `aiInsight` (kalimat insight yang dibuat lewat tombol "Buat Insight AI" di Studio).
-// Editor yang memutuskan artikel mana yang masuk sini lewat toggle `isTrending`,
-// AI cuma bertugas menulis kalimat insight-nya -- kurasi tetap di tangan manusia.
 export default async function TrendingInsights() {
-  const posts: TrendingInsight[] = await client.fetch(TRENDING_INSIGHTS_QUERY)
+  const posts = await getTrendingInsights(4).catch(() => [])
   if (posts.length === 0) return null
 
   return (

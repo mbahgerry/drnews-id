@@ -1,30 +1,26 @@
 import {notFound} from 'next/navigation'
 import type {Metadata} from 'next'
-import {client} from '@/lib/sanity'
-import {CATEGORY_POSTS_QUERY} from '@/lib/queries'
+import {getCategoryWithPosts} from '@/lib/db-queries'
 import {SITE_NAME} from '@/lib/constants'
 import ArticleCard from '@/components/ui/ArticleCard'
 import Breadcrumb from '@/components/ui/Breadcrumb'
-import type {ArticleCard as ArticleCardType} from '@/types'
 
-type Data = {category: {title: string} | null; posts: ArticleCardType[]}
-
-export const revalidate = 60
+export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({params}: {params: Promise<{slug: string}>}): Promise<Metadata> {
   const {slug} = await params
-  const data: Data = await client.fetch(CATEGORY_POSTS_QUERY, {slug})
+  const data = await getCategoryWithPosts(slug)
   if (!data.category) return {}
   return {
     title: data.category.title,
-    description: `Kumpulan berita kategori ${data.category.title} di ${SITE_NAME}`,
+    description: data.category.description || `Kumpulan berita kategori ${data.category.title} di ${SITE_NAME}`,
     alternates: {canonical: `/kategori/${slug}`},
   }
 }
 
 export default async function CategoryPage({params}: {params: Promise<{slug: string}>}) {
   const {slug} = await params
-  const data: Data = await client.fetch(CATEGORY_POSTS_QUERY, {slug})
+  const data = await getCategoryWithPosts(slug)
 
   if (!data.category) notFound()
 

@@ -1,23 +1,20 @@
-import {draftMode} from 'next/headers'
 import {notFound} from 'next/navigation'
 import type {Metadata} from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
-import {getClient, imageUrl, client} from '@/lib/sanity'
-import {POST_QUERY, ALL_POST_SLUGS_QUERY} from '@/lib/queries'
+import {getArticleBySlug} from '@/lib/db-queries'
+import {getCurrentUser} from '@/lib/auth'
+import {prisma} from '@/lib/prisma'
+import {imageUrl} from '@/lib/sanity'
 import {buildMetadata} from '@/lib/seo'
-import {formatDate, estimateReadingTime} from '@/lib/utils'
+import {formatDate} from '@/lib/utils'
+import {estimateHtmlReadingTime, sanitizeArticleHtml} from '@/lib/content'
 import ShareButtons from '@/components/ui/ShareButtons'
 import RelatedArticles from '@/components/ui/RelatedArticles'
 import TwitterEmbed from '@/components/ui/TwitterEmbed'
 import Breadcrumb from '@/components/ui/Breadcrumb'
-import PortableTextBody from '@/components/ui/PortableTextBody'
 import JsonLd from '@/components/seo/JsonLd'
-import type {ArticleDetail} from '@/types'
 
-// Mengembalikan URL embed YouTube, atau null kalau URL-nya bukan YouTube / tidak dikenali.
-// Versi sebelumnya selalu mengembalikan string `.../embed/` walaupun video ID-nya kosong,
-// sehingga link non-YouTube (atau typo) menghasilkan iframe rusak yang tetap dirender.
 function getYoutubeEmbedUrl(url: string): string | null {
   const match = url.match(
     /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/,
@@ -25,20 +22,11 @@ function getYoutubeEmbedUrl(url: string): string | null {
   return match ? `https://www.youtube.com/embed/${match[1]}` : null
 }
 
-// SSG: saat `next build`, Next.js generate halaman statis untuk SETIAP slug artikel
-// yang ada di Sanity pada saat itu -- jauh lebih cepat diakses pengunjung dibanding
-// selalu fetch on-demand. Artikel baru yang dibuat SETELAH build tetap bisa diakses
-// (Next.js generate on-the-fly sekali, lalu cache), berkat kombinasi dengan ISR di bawah.
-export async function generateStaticParams() {
-  const posts: {slug: string}[] = await client.fetch(ALL_POST_SLUGS_QUERY)
-  return posts.map((p) => ({slug: p.slug}))
-}
-
-export const revalidate = 60
+export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({params}: {params: Promise<{slug: string}>}): Promise<Metadata> {
   const {slug} = await params
-  const post: ArticleDetail | null = await client.fetch(POST_QUERY, {slug})
+  const post = await getArticleBySlug(slug)
   if (!post) return {}
   return buildMetadata({
     title: post.title,
@@ -52,15 +40,21 @@ export async function generateMetadata({params}: {params: Promise<{slug: string}
 
 export default async function ArticleDetailPage({params}: {params: Promise<{slug: string}>}) {
   const {slug} = await params
-  const {isEnabled: isDraft} = await draftMode()
-
-  // Kalau Draft Mode aktif (editor sedang preview draft dari Studio), pakai previewClient
-  // yang bisa baca dokumen belum-publish. Kalau tidak, pakai client biasa (published only).
-  const post: ArticleDetail | null = await getClient(isDraft).fetch(POST_QUERY, {slug})
+  const user = await getCurrentUser().catch(() => null)
+  const post = await getArticleBySlug(slug, Boolean(user))
 
   if (!post) notFound()
 
-  const readingTime = estimateReadingTime(post.body)
+  const isDraft = post.status !== 'PUBLISHED'
+  if (!isDraft) {
+    // Hitung jumlah baca secara ringan untuk ranking "Populer" asli.
+    void prisma.article.update({
+      where: {id: post._id},
+      data: {viewCount: {increment: 1}},
+    }).catch(() => {})
+  }
+
+  const readingTime = estimateHtmlReadingTime(post.contentHtml)
   const heroImage = imageUrl(post.mainImage, 1600, 900)
   const authorAvatar = imageUrl(post.author?.image, 96, 96)
   const youtubeUrl = post.videoEmbed ? getYoutubeEmbedUrl(post.videoEmbed) : null
@@ -69,16 +63,13 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
     <main className="max-w-3xl mx-auto py-12 px-4">
       {isDraft && (
         <div className="mb-6 bg-yellow-100 border border-yellow-400 text-yellow-800 text-sm px-4 py-2 rounded-md flex items-center justify-between gap-4">
-          <span>Mode Preview aktif — Mbah sedang melihat draft yang belum dipublish.</span>
-          <a href="/api/disable-draft" className="font-semibold underline shrink-0">
-            Keluar dari Preview
-          </a>
+          <span>Mode Preview Redaksi — Anda sedang melihat draft yang belum tayang.</span>
+          <Link href={`/admin/artikel/${post._id}`} className="font-semibold underline shrink-0">
+            Edit Artikel
+          </Link>
         </div>
       )}
 
-      {/* Breadcrumb dipasang di sini supaya konsisten dengan halaman kategori/tag/penulis
-          yang sudah memakainya -- sebelumnya justru halaman artikel (yang paling dalam
-          hierarkinya) satu-satunya yang tidak punya breadcrumb. */}
       <Breadcrumb
         items={[
           ...(post.category
@@ -96,10 +87,10 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
           {post.category.title}
         </Link>
       )}
-      <h1 className="font-serif text-4xl md:text-6xl font-black leading-[1.05] tracking-tight mt-3 mb-4">
+      <h1 className="font-serif text-4xl md:text-5xl font-black leading-[1.08] tracking-tight mt-3 mb-4">
         {post.title}
       </h1>
-      <p className="text-lg md:text-xl text-gray-600 mb-6">{post.excerpt}</p>
+      {post.excerpt && <p className="text-lg md:text-xl text-gray-600 mb-6">{post.excerpt}</p>}
 
       <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-gray-200">
         <p className="text-sm text-gray-500">
@@ -132,9 +123,10 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
         />
       )}
 
-      <div className="prose prose-lg max-w-none prose-headings:font-serif prose-headings:font-bold prose-a:text-brand">
-        <PortableTextBody value={post.body} />
-      </div>
+      <div
+        className="prose prose-lg max-w-none prose-headings:font-serif prose-headings:font-bold prose-a:text-brand"
+        dangerouslySetInnerHTML={{__html: sanitizeArticleHtml(post.contentHtml)}}
+      />
 
       {youtubeUrl && (
         <div className="mt-8 aspect-video">

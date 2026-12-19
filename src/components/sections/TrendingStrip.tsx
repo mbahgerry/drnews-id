@@ -1,14 +1,11 @@
 import Link from 'next/link'
-import {client} from '@/lib/sanity'
-import {TRENDING_POSTS_QUERY} from '@/lib/queries'
-import type {ArticleCard} from '@/types'
+import {getTrendingPosts} from '@/lib/db-queries'
 
 // Strip gelap 3 kolom yang menempel langsung di bawah Hero -- meniru "dark section"
 // di id.mashable.id yang muncul persis setelah hero, dengan eyebrow kategori terang
-// dan garis vertikal tipis pemisah kolom. Beda dari TrendingInsights (yang pakai
-// insight AI) -- section ini murni menampilkan artikel terbaru lintas kategori.
+// dan garis vertikal tipis pemisah kolom.
 export default async function TrendingStrip() {
-  const posts: ArticleCard[] = await client.fetch(TRENDING_POSTS_QUERY)
+  const posts = await getTrendingPosts(3).catch(() => [])
   const items = posts.slice(0, 3)
   if (items.length === 0) return null
 

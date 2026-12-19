@@ -1,0 +1,66 @@
+import {notFound, redirect} from 'next/navigation'
+import {prisma} from '@/lib/prisma'
+import {getCurrentUser} from '@/lib/auth'
+import AdminNav from '@/components/admin/AdminNav'
+import ArticleEditor from '@/components/admin/ArticleEditor'
+
+export const dynamic = 'force-dynamic'
+
+export default async function EditArticlePage({
+  params,
+}: {
+  params: Promise<{id: string}>
+}) {
+  const user = await getCurrentUser().catch(() => null)
+  if (!user) redirect('/admin/login')
+
+  const {id} = await params
+  const [article, categories, authors, tags] = await Promise.all([
+    prisma.article.findUnique({
+      where: {id},
+      include: {tags: {select: {id: true}}},
+    }),
+    prisma.category.findMany({orderBy: [{sortOrder: 'asc'}, {title: 'asc'}], select: {id: true, title: true}}),
+    prisma.author.findMany({orderBy: {name: 'asc'}, select: {id: true, name: true}}),
+    prisma.tag.findMany({orderBy: {title: 'asc'}, select: {id: true, title: true}}),
+  ])
+
+  if (!article) notFound()
+
+  return (
+    <>
+      <AdminNav userName={user.name} />
+      <main className="max-w-6xl mx-auto px-4 py-8">
+        <h1 className="font-serif text-3xl font-black tracking-tight text-ink mb-6">
+          Edit Berita
+        </h1>
+        <ArticleEditor
+          initial={{
+            id: article.id,
+            title: article.title,
+            slug: article.slug,
+            excerpt: article.excerpt,
+            contentHtml: article.contentHtml,
+            mainImageUrl: article.mainImageUrl || '',
+            mainImageAlt: article.mainImageAlt || '',
+            status: article.status,
+            isHeadline: article.isHeadline,
+            isTrending: article.isTrending,
+            aiInsight: article.aiInsight || '',
+            videoEmbed: article.videoEmbed || '',
+            twitterEmbed: article.twitterEmbed || '',
+            metaTitle: article.metaTitle || '',
+            metaDescription: article.metaDescription || '',
+            noIndex: article.noIndex,
+            categoryId: article.categoryId || '',
+            authorId: article.authorId || '',
+            tagIds: article.tags.map((t) => t.id),
+          }}
+          categories={categories}
+          authors={authors}
+          initialTags={tags}
+        />
+      </main>
+    </>
+  )
+}

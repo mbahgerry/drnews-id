@@ -1,5 +1,4 @@
-import {client} from '@/lib/sanity'
-import {HOMEPAGE_QUERY} from '@/lib/queries'
+import {getHomepageData} from '@/lib/db-queries'
 import HeroSection from '@/components/sections/HeroSection'
 import TrendingStrip from '@/components/sections/TrendingStrip'
 import LocalSpotlight from '@/components/sections/LocalSpotlight'
@@ -7,15 +6,8 @@ import CategoryColumn from '@/components/sections/CategoryColumn'
 import TrendingInsights from '@/components/sections/TrendingInsights'
 import PopularSidebar from '@/components/sections/PopularSidebar'
 import Newsletter from '@/components/sections/Newsletter'
-import type {ArticleCard, CategoryGroup} from '@/types'
 
-type HomepageData = {
-  headline: ArticleCard | null
-  latestPosts: ArticleCard[]
-  categories: CategoryGroup[]
-}
-
-export const revalidate = 60
+export const dynamic = 'force-dynamic'
 
 // Slug kategori lokal utama (mayoritas berita Kota Depok ada di "daerah").
 const LOCAL_CATEGORY_SLUG = 'daerah'
@@ -23,7 +15,7 @@ const LOCAL_CATEGORY_SLUG = 'daerah'
 const PRIORITY_ORDER = ['nasional', 'dunia', 'berita', 'ekonomi', 'otomotif', 'tren']
 
 export default async function HomePage() {
-  const data: HomepageData = await client.fetch(HOMEPAGE_QUERY)
+  const data = await getHomepageData()
   const {headline, latestPosts = []} = data
 
   const mainHeadlineId = headline?._id || latestPosts[0]?._id

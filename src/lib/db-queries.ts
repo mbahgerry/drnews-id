@@ -1,0 +1,311 @@
+import {ArticleStatus} from '@prisma/client'
+import {prisma} from './prisma'
+import type {ArticleCard, ArticleDetail, CategoryGroup, TrendingInsight} from '@/types'
+
+const cardSelect = {
+  id: true,
+  title: true,
+  slug: true,
+  excerpt: true,
+  mainImageUrl: true,
+  mainImageAlt: true,
+  publishedAt: true,
+  author: {select: {name: true, slug: true}},
+  category: {select: {title: true, slug: true}},
+} as const
+
+type CardRow = {
+  id: string
+  title: string
+  slug: string
+  excerpt: string
+  mainImageUrl: string | null
+  mainImageAlt: string | null
+  publishedAt: Date | null
+  author: {name: string; slug: string} | null
+  category: {title: string; slug: string} | null
+}
+
+function mapCard(row: CardRow): ArticleCard {
+  return {
+    _id: row.id,
+    title: row.title,
+    slug: row.slug,
+    excerpt: row.excerpt,
+    mainImage: row.mainImageUrl ? {url: row.mainImageUrl, alt: row.mainImageAlt || row.title} : null,
+    publishedAt: (row.publishedAt ?? new Date()).toISOString(),
+    author: row.author,
+    category: row.category,
+  }
+}
+
+export async function getCategories() {
+  return prisma.category.findMany({
+    orderBy: [{sortOrder: 'asc'}, {title: 'asc'}],
+    select: {id: true, title: true, slug: true, description: true, sortOrder: true},
+  })
+}
+
+export async function getBreakingNews() {
+  const items = await prisma.breakingNewsItem.findMany({
+    where: {isActive: true},
+    orderBy: [{sortOrder: 'asc'}, {createdAt: 'desc'}],
+    include: {article: {select: {slug: true}}},
+  })
+  return items.map((item) => ({
+    _key: item.id,
+    text: item.text,
+    link: item.article?.slug,
+  }))
+}
+
+export async function getHomepageData(): Promise<{
+  headline: ArticleCard | null
+  latestPosts: ArticleCard[]
+  categories: CategoryGroup[]
+}> {
+  const publishedWhere = {status: ArticleStatus.PUBLISHED}
+
+  const [headlineRow, latestRows, categoryRows] = await Promise.all([
+    prisma.article.findFirst({
+      where: {...publishedWhere, isHeadline: true},
+      orderBy: {publishedAt: 'desc'},
+      select: cardSelect,
+    }),
+    prisma.article.findMany({
+      where: publishedWhere,
+      orderBy: {publishedAt: 'desc'},
+      take: 6,
+      select: cardSelect,
+    }),
+    prisma.category.findMany({
+      orderBy: [{sortOrder: 'asc'}, {title: 'asc'}],
+      select: {
+        title: true,
+        slug: true,
+        articles: {
+          where: publishedWhere,
+          orderBy: {publishedAt: 'desc'},
+          take: 7,
+          select: cardSelect,
+        },
+      },
+    }),
+  ])
+
+  return {
+    headline: headlineRow ? mapCard(headlineRow) : null,
+    latestPosts: latestRows.map(mapCard),
+    categories: categoryRows.map((c) => ({
+      title: c.title,
+      slug: c.slug,
+      posts: c.articles.map(mapCard),
+    })),
+  }
+}
+
+export async function getTrendingPosts(limit = 5): Promise<ArticleCard[]> {
+  const rows = await prisma.article.findMany({
+    where: {status: ArticleStatus.PUBLISHED},
+    orderBy: [{viewCount: 'desc'}, {publishedAt: 'desc'}],
+    take: limit,
+    select: cardSelect,
+  })
+  return rows.map(mapCard)
+}
+
+export async function getTrendingInsights(limit = 4): Promise<TrendingInsight[]> {
+  const rows = await prisma.article.findMany({
+    where: {
+      status: ArticleStatus.PUBLISHED,
+      isTrending: true,
+      aiInsight: {not: null},
+    },
+    orderBy: {publishedAt: 'desc'},
+    take: limit,
+    select: {...cardSelect, aiInsight: true},
+  })
+  return rows
+    .filter((r) => Boolean(r.aiInsight?.trim()))
+    .map((r) => ({
+      ...mapCard(r),
+      aiInsight: r.aiInsight!,
+    }))
+}
+
+export async function getPaginatedArticles(start: number, end: number) {
+  const take = Math.max(1, end - start)
+  const [rows, total] = await Promise.all([
+    prisma.article.findMany({
+      where: {status: ArticleStatus.PUBLISHED},
+      orderBy: {publishedAt: 'desc'},
+      skip: start,
+      take,
+      select: cardSelect,
+    }),
+    prisma.article.count({where: {status: ArticleStatus.PUBLISHED}}),
+  ])
+  return {posts: rows.map(mapCard), total}
+}
+
+export async function getArticleBySlug(slug: string, includeDraft = false): Promise<
+  (ArticleDetail & {contentHtml: string; status: string}) | null
+> {
+  const row = await prisma.article.findUnique({
+    where: {slug},
+    include: {
+      category: {select: {id: true, title: true, slug: true}},
+      author: {select: {name: true, slug: true, imageUrl: true, bio: true}},
+      tags: {select: {title: true, slug: true}},
+    },
+  })
+
+  if (!row) return null
+  if (!includeDraft && row.status !== ArticleStatus.PUBLISHED) return null
+
+  const relatedRows = await prisma.article.findMany({
+    where: {
+      status: ArticleStatus.PUBLISHED,
+      id: {not: row.id},
+      ...(row.categoryId ? {categoryId: row.categoryId} : {}),
+    },
+    orderBy: {publishedAt: 'desc'},
+    take: 3,
+    select: cardSelect,
+  })
+
+  return {
+    _id: row.id,
+    title: row.title,
+    publishedAt: (row.publishedAt ?? row.createdAt).toISOString(),
+    _updatedAt: row.updatedAt.toISOString(),
+    excerpt: row.excerpt,
+    mainImage: row.mainImageUrl ? {url: row.mainImageUrl, alt: row.mainImageAlt || row.title} : null,
+    body: [],
+    contentHtml: row.contentHtml,
+    status: row.status,
+    videoEmbed: row.videoEmbed || undefined,
+    twitterEmbed: row.twitterEmbed || undefined,
+    category: row.category ? {title: row.category.title, slug: row.category.slug} : null,
+    author: row.author
+      ? {
+          name: row.author.name,
+          slug: row.author.slug,
+          image: row.author.imageUrl ? {url: row.author.imageUrl, alt: row.author.name} : null,
+          bio: row.author.bio || undefined,
+        }
+      : null,
+    tags: row.tags,
+    seo: {
+      metaTitle: row.metaTitle || undefined,
+      metaDescription: row.metaDescription || undefined,
+      noIndex: row.noIndex,
+    },
+    relatedArticles: relatedRows.map(mapCard),
+  }
+}
+
+export async function getCategoryWithPosts(slug: string) {
+  const category = await prisma.category.findUnique({
+    where: {slug},
+    select: {
+      title: true,
+      slug: true,
+      description: true,
+      articles: {
+        where: {status: ArticleStatus.PUBLISHED},
+        orderBy: {publishedAt: 'desc'},
+        select: cardSelect,
+      },
+    },
+  })
+  if (!category) return {category: null, posts: [] as ArticleCard[]}
+  return {
+    category: {title: category.title, slug: category.slug, description: category.description},
+    posts: category.articles.map(mapCard),
+  }
+}
+
+export async function getAuthorWithPosts(slug: string) {
+  const author = await prisma.author.findUnique({
+    where: {slug},
+    select: {
+      name: true,
+      slug: true,
+      bio: true,
+      imageUrl: true,
+      articles: {
+        where: {status: ArticleStatus.PUBLISHED},
+        orderBy: {publishedAt: 'desc'},
+        select: cardSelect,
+      },
+    },
+  })
+  if (!author) return {author: null, posts: [] as ArticleCard[]}
+  return {
+    author: {
+      name: author.name,
+      slug: author.slug,
+      bio: author.bio || undefined,
+      image: author.imageUrl ? {url: author.imageUrl, alt: author.name} : null,
+    },
+    posts: author.articles.map(mapCard),
+  }
+}
+
+export async function getTagWithPosts(slug: string) {
+  const tag = await prisma.tag.findUnique({
+    where: {slug},
+    select: {
+      title: true,
+      slug: true,
+      articles: {
+        where: {status: ArticleStatus.PUBLISHED},
+        orderBy: {publishedAt: 'desc'},
+        select: cardSelect,
+      },
+    },
+  })
+  if (!tag) return {tag: null, posts: [] as ArticleCard[]}
+  return {
+    tag: {title: tag.title, slug: tag.slug},
+    posts: tag.articles.map(mapCard),
+  }
+}
+
+export async function searchArticles(query: string): Promise<ArticleCard[]> {
+  const q = query.trim()
+  if (!q) return []
+  const rows = await prisma.article.findMany({
+    where: {
+      status: ArticleStatus.PUBLISHED,
+      OR: [
+        {title: {contains: q, mode: 'insensitive'}},
+        {excerpt: {contains: q, mode: 'insensitive'}},
+        {contentHtml: {contains: q, mode: 'insensitive'}},
+      ],
+    },
+    orderBy: {publishedAt: 'desc'},
+    take: 24,
+    select: cardSelect,
+  })
+  return rows.map(mapCard)
+}
+
+export async function getSitemapData() {
+  const [posts, categories, tags, authors] = await Promise.all([
+    prisma.article.findMany({
+      where: {status: ArticleStatus.PUBLISHED, noIndex: false},
+      select: {slug: true, updatedAt: true},
+    }),
+    prisma.category.findMany({select: {slug: true}}),
+    prisma.tag.findMany({select: {slug: true}}),
+    prisma.author.findMany({select: {slug: true}}),
+  ])
+  return {
+    posts: posts.map((p) => ({slug: p.slug, updatedAt: p.updatedAt.toISOString()})),
+    categories,
+    tags,
+    authors,
+  }
+}

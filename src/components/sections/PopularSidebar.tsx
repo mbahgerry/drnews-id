@@ -1,14 +1,10 @@
 import Link from 'next/link'
-import {client} from '@/lib/sanity'
-import {TRENDING_POSTS_QUERY} from '@/lib/queries'
-import type {ArticleCard} from '@/types'
+import {getTrendingPosts} from '@/lib/db-queries'
 
 // Widget "Populer" -- kotak abu-abu dengan potongan diagonal kecil di kiri-atas,
-// konsisten dengan motif diagonal yang sama dipakai di Hero. Ditempel sebagai
-// sidebar di samping daftar section kategori (lihat page.tsx), bukan full-width
-// seperti section lain -- supaya terasa "menonjol" dan berbeda dari konten sekitarnya.
+// konsisten dengan motif diagonal yang sama dipakai di Hero.
 export default async function PopularSidebar() {
-  const posts: ArticleCard[] = await client.fetch(TRENDING_POSTS_QUERY)
+  const posts = await getTrendingPosts(5).catch(() => [])
   if (posts.length === 0) return null
 
   return (

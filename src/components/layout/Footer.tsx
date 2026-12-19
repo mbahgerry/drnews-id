@@ -24,8 +24,8 @@ export default function Footer() {
           <Link href="/artikel" className="hover:text-white">
             Semua Artikel
           </Link>
-          <Link href="/studio" className="hover:text-white">
-            Studio (Redaksi)
+          <Link href="/admin" className="hover:text-white">
+            Panel Redaksi
           </Link>
         </nav>
       </div>

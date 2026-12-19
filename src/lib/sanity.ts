@@ -52,10 +52,14 @@ export function urlFor(source: SanityImageSource) {
 // punya gambar utama, atau asset yang sudah dihapus dari Sanity), builder.image()
 // akan melempar error dan merusak seluruh halaman. Helper ini mengembalikan `null`
 // supaya komponen bisa memilih menampilkan placeholder, bukan gagal total.
-export function imageUrl(source: SanityImageSource | null | undefined, width: number, height: number): string | null {
+export function imageUrl(source: SanityImageSource | {url?: string} | string | null | undefined, width: number, height: number): string | null {
   if (!source) return null
+  if (typeof source === 'string') return source.trim() || null
+  if (typeof source === 'object' && 'url' in source && typeof source.url === 'string') {
+    return source.url.trim() || null
+  }
   try {
-    return builder.image(source).width(width).height(height).fit('crop').auto('format').url()
+    return builder.image(source as SanityImageSource).width(width).height(height).fit('crop').auto('format').url()
   } catch {
     return null
   }

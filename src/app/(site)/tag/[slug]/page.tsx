@@ -1,30 +1,26 @@
 import {notFound} from 'next/navigation'
 import type {Metadata} from 'next'
-import {client} from '@/lib/sanity'
-import {TAG_POSTS_QUERY} from '@/lib/queries'
+import {getTagWithPosts} from '@/lib/db-queries'
 import {SITE_NAME} from '@/lib/constants'
 import ArticleCard from '@/components/ui/ArticleCard'
 import Breadcrumb from '@/components/ui/Breadcrumb'
-import type {ArticleCard as ArticleCardType} from '@/types'
 
-type Data = {tag: {title: string} | null; posts: ArticleCardType[]}
-
-export const revalidate = 60
+export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({params}: {params: Promise<{slug: string}>}): Promise<Metadata> {
   const {slug} = await params
-  const data: Data = await client.fetch(TAG_POSTS_QUERY, {slug})
+  const data = await getTagWithPosts(slug)
   if (!data.tag) return {}
   return {
     title: `#${data.tag.title}`,
-    description: `Artikel dengan tag ${data.tag.title} di ${SITE_NAME}`,
+    description: `Artikel bertopik ${data.tag.title} di ${SITE_NAME}`,
     alternates: {canonical: `/tag/${slug}`},
   }
 }
 
 export default async function TagPage({params}: {params: Promise<{slug: string}>}) {
   const {slug} = await params
-  const data: Data = await client.fetch(TAG_POSTS_QUERY, {slug})
+  const data = await getTagWithPosts(slug)
 
   if (!data.tag) notFound()
 
