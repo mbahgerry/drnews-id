@@ -18,9 +18,9 @@ export default async function Footer() {
               <Image
                 src="/images/logo-drnews.png"
                 alt="Dataradio.id"
-                width={140}
-                height={62}
-                className="h-8 w-auto"
+                width={376}
+                height={127}
+                className="h-7 w-auto"
               />
             </Link>
             <p className="text-sm text-slate-400 leading-relaxed max-w-sm">

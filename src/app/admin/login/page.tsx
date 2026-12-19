@@ -17,9 +17,9 @@ export default async function AdminLoginPage() {
           <Image
             src="/images/logo-drnews.png"
             alt="Dataradio.id"
-            width={140}
-            height={62}
-            className="h-11 w-auto mx-auto mb-3"
+            width={376}
+            height={127}
+            className="h-10 w-auto mx-auto mb-3"
           />
           <h1 className="font-serif text-2xl font-black tracking-tight text-ink">
             Panel Redaksi

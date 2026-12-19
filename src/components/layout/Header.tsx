@@ -20,10 +20,10 @@ export default async function Header() {
             <Image
               src="/images/logo-drnews.png"
               alt="Dataradio.id"
-              width={140}
-              height={62}
+              width={376}
+              height={127}
               priority
-              className="h-9 sm:h-10 w-auto"
+              className="h-8 sm:h-9 w-auto"
             />
           </Link>
 
