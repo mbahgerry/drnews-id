@@ -51,6 +51,7 @@ export default async function EditArticlePage({
             mainImageUrl: article.mainImageUrl || '',
             mainImageAlt: article.mainImageAlt || '',
             status: article.status,
+            revisionNote: article.revisionNote || '',
             isHeadline: article.isHeadline,
             isTrending: article.isTrending,
             aiInsight: article.aiInsight || '',

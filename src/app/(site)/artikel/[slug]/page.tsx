@@ -14,6 +14,7 @@ import TwitterEmbed from '@/components/ui/TwitterEmbed'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import JsonLd from '@/components/seo/JsonLd'
 import ViewTracker from '@/components/ui/ViewTracker'
+import ArticleEngagement from '@/components/ui/ArticleEngagement'
 
 function getYoutubeEmbedUrl(url: string): string | null {
   const match = url.match(
@@ -207,6 +208,8 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
           </div>
         </div>
       )}
+
+      {!isDraft && <ArticleEngagement slug={slug} />}
 
       <RelatedArticles articles={post.relatedArticles} />
 

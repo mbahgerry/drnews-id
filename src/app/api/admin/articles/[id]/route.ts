@@ -14,6 +14,7 @@ const updateSchema = z.object({
   mainImageUrl: z.string().max(500).nullable().optional(),
   mainImageAlt: z.string().max(220).nullable().optional(),
   status: z.enum(['DRAFT', 'IN_REVIEW', 'SCHEDULED', 'PUBLISHED']).optional(),
+  revisionNote: z.string().max(1500).nullable().optional(),
   isHeadline: z.boolean().optional(),
   isTrending: z.boolean().optional(),
   aiInsight: z.string().max(1000).nullable().optional(),
@@ -135,6 +136,9 @@ export async function PATCH(
       ...(data.mainImageUrl !== undefined ? {mainImageUrl: data.mainImageUrl?.trim() || null} : {}),
       ...(data.mainImageAlt !== undefined ? {mainImageAlt: data.mainImageAlt?.trim() || null} : {}),
       status: nextStatus,
+      ...(isPublisher && data.revisionNote !== undefined
+        ? {revisionNote: data.revisionNote?.trim() || null}
+        : {}),
       ...(isPublisher && data.isHeadline !== undefined ? {isHeadline: data.isHeadline} : {}),
       ...(isPublisher && data.isTrending !== undefined ? {isTrending: data.isTrending} : {}),
       ...(data.aiInsight !== undefined ? {aiInsight: data.aiInsight?.trim() || null} : {}),

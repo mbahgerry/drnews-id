@@ -305,6 +305,11 @@ export default async function AdminDashboardPage({
                           Headline
                         </span>
                       )}
+                      {a.revisionNote && a.status !== 'PUBLISHED' && (
+                        <span className="text-[10px] font-bold uppercase bg-red-100 text-red-700 px-1.5 py-0.5 rounded-sm">
+                          Ada Revisi
+                        </span>
+                      )}
                     </div>
                     <h2 className="font-semibold text-sm text-ink leading-snug line-clamp-2">
                       {a.title}

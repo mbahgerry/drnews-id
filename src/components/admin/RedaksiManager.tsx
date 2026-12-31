@@ -2,6 +2,7 @@
 
 import {useState} from 'react'
 import {useRouter} from 'next/navigation'
+import NewsletterDigestSender from './NewsletterDigestSender'
 import {formatDateShort} from '@/lib/utils'
 
 type AuthorItem = {
@@ -336,6 +337,8 @@ export default function RedaksiManager({
             </button>
           )}
         </div>
+
+        <NewsletterDigestSender subscriberCount={subscribers.length} />
 
         {subscribers.length > 0 && (
           <input

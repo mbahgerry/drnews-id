@@ -18,6 +18,7 @@ export type EditableArticle = {
   mainImageUrl: string
   mainImageAlt: string
   status: 'DRAFT' | 'IN_REVIEW' | 'SCHEDULED' | 'PUBLISHED'
+  revisionNote: string
   isHeadline: boolean
   isTrending: boolean
   aiInsight: string
@@ -67,6 +68,7 @@ export default function ArticleEditor({
     mainImageUrl: initial?.mainImageUrl || '',
     mainImageAlt: initial?.mainImageAlt || '',
     status: initial?.status || 'DRAFT',
+    revisionNote: initial?.revisionNote || '',
     isHeadline: initial?.isHeadline ?? false,
     isTrending: initial?.isTrending ?? false,
     aiInsight: initial?.aiInsight || '',
@@ -581,9 +583,33 @@ export default function ArticleEditor({
                     Tampilkan di Wawasan &amp; Analisis
                   </label>
                 </div>
+
+                <div className="pt-2 border-t border-slate-100">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                    Catatan Revisi untuk Wartawan
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={form.revisionNote}
+                    onChange={(e) => update('revisionNote', e.target.value)}
+                    placeholder="Opsional: tulis arahan perbaikan jika naskah dikembalikan ke Draft..."
+                    maxLength={1500}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:border-brand"
+                  />
+                </div>
               </>
             ) : (
               <div className="space-y-3">
+                {form.revisionNote.trim() && (
+                  <div className="rounded-lg bg-red-50 border border-red-200 p-3.5">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-red-800 mb-1">
+                      Catatan Revisi Redaktur
+                    </p>
+                    <p className="text-xs text-red-700 whitespace-pre-line leading-relaxed">
+                      {form.revisionNote}
+                    </p>
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                     Status Naskah

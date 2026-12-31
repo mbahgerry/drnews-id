@@ -91,6 +91,7 @@ model Article {
   mainImageUrl    String?
   mainImageAlt    String?
   status          ArticleStatus      @default(DRAFT)
+  revisionNote    String?            @db.Text
   isHeadline      Boolean            @default(false)
   isTrending      Boolean            @default(false)
   aiInsight       String?            @db.Text
@@ -112,6 +113,8 @@ model Article {
   category        Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   tags            Tag[]
   breakingItems   BreakingNewsItem[]
+  comments        Comment[]
+  reactions       ArticleReaction[]
 
   @@index([status, publishedAt])
   @@index([categoryId, status, publishedAt])
@@ -156,4 +159,36 @@ model MediaItem {
 
   @@index([createdAt])
   @@index([uploadedById])
+}
+
+enum CommentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Comment {
+  id          String        @id @default(cuid())
+  articleId   String
+  article     Article       @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  authorName  String
+  authorEmail String?
+  content     String        @db.Text
+  status      CommentStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([articleId, status, createdAt])
+  @@index([status, createdAt])
+}
+
+model ArticleReaction {
+  id        String  @id @default(cuid())
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  type      String
+  count     Int     @default(0)
+
+  @@unique([articleId, type])
+  @@index([articleId])
 }
