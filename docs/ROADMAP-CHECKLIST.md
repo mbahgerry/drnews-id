@@ -37,19 +37,19 @@ Dokumen ini menjadi checkpoint agar semua ide, perbaikan, dan rencana fitur AI/p
 - [x] Saran Kategori & Tag (`/api/ai/suggest-taxonomy`)
 
 ### Untuk Redaksi (Internal)
-- [ ] **Panel Distribusi & SEO AI** — 1 klik generate:
+- [x] **Panel Distribusi & SEO AI** — 1 klik generate:
   - 3–5 alternatif judul (informatif, SEO Google, menarik untuk medsos)
   - `metaTitle` & `metaDescription` otomatis
   - Caption Instagram/TikTok/Facebook, thread X, dan broadcast WhatsApp/Telegram
   - **Skrip Bacaan Penyiar Radio DRFM** (30–60 detik gaya lisan on-air)
-- [ ] **Cek Kualitas Redaksi AI (PUEBI & 5W+1H)** — validasi kelengkapan berita, typo, dan kepatuhan Pedoman Media Siber sebelum masuk `IN_REVIEW`
-- [ ] **Generator Alt Text & Caption Gambar (Vision)** — saran teks alt SEO & keterangan foto otomatis saat upload
-- [ ] **Asisten Rangkum Siaran Pers / Catatan Lapangan** — ubah teks mentah jadi draf berita siap sunting
+- [x] **Cek Kualitas Redaksi AI (PUEBI & 5W+1H)** — validasi kelengkapan berita, typo, dan kepatuhan Pedoman Media Siber sebelum masuk `IN_REVIEW`
+- [x] **Generator Alt Text & Caption Gambar (Vision)** — saran teks alt SEO & keterangan foto otomatis via `/api/ai/image-caption`
+- [x] **Asisten Rangkum Siaran Pers / Catatan Lapangan** — ubah teks mentah jadi draf berita siap sunting via `/api/ai/press-release`
 
 ### Untuk Pembaca (Publik)
-- [ ] **Kotak Ringkasan 3 Poin ("Intinya")** di bagian atas halaman artikel untuk pembaca HP
-- [ ] **Audio Berita (*Text-to-Speech* / "Dengarkan Berita")** — selaras dengan identitas radio
-- [ ] **Rekomendasi Berita Terkait Berbasis Makna** — semantic similarity antar artikel
+- [x] **Kotak Ringkasan 3 Poin ("Intinya")** di bagian atas halaman artikel untuk pembaca HP (`/api/articles/[slug]/summary` dengan cache & fallback ekstraktif)
+- [x] **Audio Berita (*Text-to-Speech* / "Dengarkan Berita")** — Web Speech API bawaan browser (`id-ID`) dengan kontrol play/pause/stop & kecepatan (`1x`, `1.25x`, `1.5x`)
+- [x] **Rekomendasi Berita Terkait Berbasis Makna** — skoring kesamaan kata kunci Bahasa Indonesia (stopword-filtered), tag, dan kategori di `getArticleBySlug()`
 
 ### Khusus Studio Radio DRFM (Cocok untuk PC AI Studio Lokal)
 - [ ] **Transkrip Audio Wawancara / Siaran → Draf Artikel Berita** — upload audio dari studio, transkrip dengan Whisper/Gemini Audio, lalu ubah jadi draf di `/admin/artikel/baru`

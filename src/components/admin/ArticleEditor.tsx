@@ -5,6 +5,7 @@ import {useRouter} from 'next/navigation'
 import Link from 'next/link'
 import RichTextEditor from './RichTextEditor'
 import MediaPickerModal from './MediaPickerModal'
+import EditorialAiTools from './EditorialAiTools'
 import {sanitizeArticleHtml} from '@/lib/content'
 
 type Option = {id: string; title?: string; name?: string}
@@ -93,7 +94,7 @@ export default function ArticleEditor({
   const [seoOpenMobile, setSeoOpenMobile] = useState(
     Boolean(initial?.metaTitle || initial?.metaDescription || initial?.videoEmbed || initial?.aiInsight),
   )
-  const [aiLoading, setAiLoading] = useState<'improve' | 'taxonomy' | 'insight' | null>(null)
+  const [aiLoading, setAiLoading] = useState<'improve' | 'taxonomy' | 'insight' | 'caption' | null>(null)
   const [aiProvider, setAiProvider] = useState<'auto' | 'gemini' | 'anthropic'>('auto')
   const [aiSuggestions, setAiSuggestions] = useState<string | null>(null)
   const [message, setMessage] = useState<{type: 'error' | 'ok'; text: string} | null>(null)
@@ -733,6 +734,25 @@ export default function ArticleEditor({
               </button>
             </div>
 
+            <EditorialAiTools
+              title={form.title}
+              slug={form.slug}
+              excerpt={form.excerpt}
+              contentHtml={form.contentHtml}
+              onApplyTitle={(nextTitle) => update('title', nextTitle)}
+              onApplySeo={(metaTitle, metaDescription) => {
+                setForm((prev) => ({...prev, metaTitle, metaDescription}))
+              }}
+              onApplyDraft={(draft) => {
+                setForm((prev) => ({
+                  ...prev,
+                  title: draft.title || prev.title,
+                  excerpt: draft.excerpt || prev.excerpt,
+                  contentHtml: draft.bodyHtml || prev.contentHtml,
+                }))
+              }}
+            />
+
             {aiSuggestions && (
               <div className="rounded-lg bg-white text-ink p-3 text-xs leading-relaxed whitespace-pre-line">
                 <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-200">
@@ -802,9 +822,49 @@ export default function ArticleEditor({
               className="w-full min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:border-brand"
             />
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Keterangan / Caption Gambar (tampil di bawah foto)
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Keterangan / Caption Gambar
+                </label>
+                {form.mainImageUrl.startsWith('/uploads/') && (
+                  <button
+                    type="button"
+                    disabled={aiLoading !== null}
+                    onClick={async () => {
+                      setAiLoading('caption')
+                      setMessage(null)
+                      try {
+                        const res = await fetch('/api/ai/image-caption', {
+                          method: 'POST',
+                          headers: {'Content-Type': 'application/json'},
+                          body: JSON.stringify({
+                            imageUrl: form.mainImageUrl,
+                            title: form.title,
+                            provider: aiProvider,
+                          }),
+                        })
+                        const data = await res.json()
+                        if (!res.ok) {
+                          setMessage({type: 'error', text: data.message || 'Gagal membuat caption AI.'})
+                          return
+                        }
+                        const generated = data.caption || data.alt || ''
+                        if (generated) {
+                          update('mainImageAlt', generated)
+                          setMessage({type: 'ok', text: `Keterangan gambar dibuat dengan AI (${data.provider}).`})
+                        }
+                      } catch {
+                        setMessage({type: 'error', text: 'Gagal menghubungi server AI untuk caption gambar.'})
+                      } finally {
+                        setAiLoading(null)
+                      }
+                    }}
+                    className="text-[11px] font-bold text-brand hover:underline disabled:opacity-50 cursor-pointer shrink-0"
+                  >
+                    {aiLoading === 'caption' ? 'Menganalisis foto...' : 'Buat Caption AI'}
+                  </button>
+                )}
+              </div>
               <textarea
                 rows={2}
                 value={form.mainImageAlt}

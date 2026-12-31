@@ -15,6 +15,8 @@ import Breadcrumb from '@/components/ui/Breadcrumb'
 import JsonLd from '@/components/seo/JsonLd'
 import ViewTracker from '@/components/ui/ViewTracker'
 import ArticleEngagement from '@/components/ui/ArticleEngagement'
+import ArticleSummaryBox from '@/components/ui/ArticleSummaryBox'
+import ArticleAudioPlayer from '@/components/ui/ArticleAudioPlayer'
 
 function getYoutubeEmbedUrl(url: string): string | null {
   const match = url.match(
@@ -150,6 +152,17 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
             </figcaption>
           )}
         </figure>
+      )}
+
+      {!isDraft && (
+        <>
+          <ArticleAudioPlayer
+            title={post.title}
+            text={bodyPlainStart}
+            readingMinutes={readingTime}
+          />
+          <ArticleSummaryBox slug={slug} />
+        </>
       )}
 
       <div

@@ -8,11 +8,29 @@ const MODEL = 'claude-sonnet-4-6'
 
 type ClaudeContentBlock = {type: string; text?: string}
 
-export async function callClaude(system: string, userMessage: string, maxTokens = 1024): Promise<string> {
+export async function callClaude(
+  system: string,
+  userMessage: string,
+  maxTokens = 1024,
+  image?: {mimeType: string; base64: string},
+): Promise<string> {
   const apiKey = process.env.ANTHROPIC_API_KEY
   if (!apiKey) {
     throw new Error('ANTHROPIC_API_KEY belum diisi di .env.local')
   }
+
+  const content: Array<Record<string, unknown>> = []
+  if (image) {
+    content.push({
+      type: 'image',
+      source: {
+        type: 'base64',
+        media_type: image.mimeType,
+        data: image.base64,
+      },
+    })
+  }
+  content.push({type: 'text', text: userMessage})
 
   const res = await fetch(ANTHROPIC_API_URL, {
     method: 'POST',
@@ -25,7 +43,7 @@ export async function callClaude(system: string, userMessage: string, maxTokens 
       model: MODEL,
       max_tokens: maxTokens,
       system,
-      messages: [{role: 'user', content: userMessage}],
+      messages: [{role: 'user', content}],
     }),
   })
 

@@ -32,3 +32,31 @@ export async function callAI(
 
   return {text, provider}
 }
+
+export async function callAIVision(
+  system: string,
+  userMessage: string,
+  image: {mimeType: string; base64: string},
+  maxTokens = 512,
+  preferredProvider?: string,
+): Promise<{text: string; provider: 'gemini' | 'anthropic'}> {
+  const provider = resolveProvider(preferredProvider)
+  const text =
+    provider === 'gemini'
+      ? await callGemini(system, userMessage, maxTokens, image)
+      : await callClaude(system, userMessage, maxTokens, image)
+
+  return {text, provider}
+}
+
+export function extractJsonObject<T>(raw: string): T {
+  const trimmed = raw.trim()
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)
+  const candidate = fenced ? fenced[1].trim() : trimmed
+  const firstBrace = candidate.indexOf('{')
+  const lastBrace = candidate.lastIndexOf('}')
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+    throw new Error('Respons AI tidak berformat JSON yang valid.')
+  }
+  return JSON.parse(candidate.slice(firstBrace, lastBrace + 1)) as T
+}

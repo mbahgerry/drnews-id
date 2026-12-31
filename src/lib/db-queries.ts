@@ -227,12 +227,64 @@ export async function getArticleBySlug(slug: string, includeDraft = false): Prom
   if (!row) return null
   if (!includeDraft && !isArticlePublic(row)) return null
 
-  const relatedRows = await prisma.article.findMany({
-    where: {AND: [publicArticleWhere(), {id: {not: row.id}}, ...(row.categoryId ? [{categoryId: row.categoryId}] : [])]},
+  const stopWords = new Set([
+    'yang', 'dan', 'di', 'ke', 'dari', 'untuk', 'dengan', 'pada', 'adalah', 'itu', 'ini',
+    'dalam', 'akan', 'juga', 'atau', 'oleh', 'tidak', 'bisa', 'sudah', 'telah', 'lebih',
+    'satu', 'dua', 'tiga', 'saat', 'karena', 'sebagai', 'seperti', 'hingga', 'tentang',
+    'antara', 'masih', 'kami', 'kita', 'mereka', 'bahwa', 'agar', 'namun', 'serta', 'para',
+    'bagi', 'oleh', 'atas', 'bawah', 'lain', 'baru', 'jadi', 'kata', 'ujar', 'sebut',
+    'dataradio', 'news', 'kota', 'depok',
+  ])
+
+  const tokenize = (text: string): Set<string> => {
+    const words = text
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && !stopWords.has(w))
+    return new Set(words)
+  }
+
+  const targetTokens = tokenize(`${row.title} ${row.excerpt}`)
+  const targetTagSlugs = new Set(row.tags.map((t) => t.slug))
+
+  const candidates = await prisma.article.findMany({
+    where: {AND: [publicArticleWhere(), {id: {not: row.id}}]},
     orderBy: {publishedAt: 'desc'},
-    take: 3,
-    select: cardSelect,
+    take: 60,
+    select: {
+      ...cardSelect,
+      categoryId: true,
+      tags: {select: {slug: true}},
+    },
   })
+
+  const scored = candidates.map((cand, index) => {
+    let score = 0
+    // Skor kesamaan tag (paling kuat karena kurasi editorial)
+    for (const tag of cand.tags) {
+      if (targetTagSlugs.has(tag.slug)) score += 4
+    }
+    // Skor kategori sama
+    if (row.categoryId && cand.categoryId === row.categoryId) {
+      score += 2.5
+    }
+    // Skor kesamaan makna kata kunci judul & ringkasan
+    if (targetTokens.size > 0) {
+      const candTokens = tokenize(`${cand.title} ${cand.excerpt}`)
+      let overlap = 0
+      for (const token of candTokens) {
+        if (targetTokens.has(token)) overlap += 1
+      }
+      score += overlap * 1.5
+    }
+    // Tie-breaker halus agar berita terbaru sedikit lebih diutamakan
+    score += Math.max(0, (60 - index) / 600)
+    return {cand, score}
+  })
+
+  scored.sort((a, b) => b.score - a.score)
+  const relatedRows = scored.slice(0, 3).map((item) => item.cand)
 
   return {
     _id: row.id,

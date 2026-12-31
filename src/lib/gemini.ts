@@ -9,10 +9,16 @@ type GeminiCandidate = {
   }
 }
 
+export type AiInlineImage = {
+  mimeType: string
+  base64: string
+}
+
 export async function callGemini(
   system: string,
   userMessage: string,
   maxTokens = 1024,
+  image?: AiInlineImage,
 ): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) {
@@ -21,6 +27,17 @@ export async function callGemini(
 
   const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
+
+  const parts: Array<Record<string, unknown>> = []
+  if (image) {
+    parts.push({
+      inlineData: {
+        mimeType: image.mimeType,
+        data: image.base64,
+      },
+    })
+  }
+  parts.push({text: userMessage})
 
   const res = await fetch(url, {
     method: 'POST',
@@ -32,7 +49,7 @@ export async function callGemini(
       contents: [
         {
           role: 'user',
-          parts: [{text: userMessage}],
+          parts,
         },
       ],
       generationConfig: {
