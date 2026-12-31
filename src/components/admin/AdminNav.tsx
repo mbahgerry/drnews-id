@@ -37,6 +37,7 @@ export default function AdminNav({
   const navItems = [
     {href: '/admin', label: 'Artikel'},
     {href: '/admin/artikel/baru', label: '+ Tulis Berita'},
+    {href: '/admin/media', label: 'Media'},
     ...(canManage ? [{href: '/admin/taksonomi', label: 'Kategori & Breaking'}] : []),
     ...(canManage
       ? [{href: '/admin/redaksi', label: userRole === 'ADMIN' ? 'Tim & Akun' : 'Tim Penulis'}]

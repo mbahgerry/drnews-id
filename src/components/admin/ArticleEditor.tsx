@@ -4,6 +4,7 @@ import {useMemo, useState} from 'react'
 import {useRouter} from 'next/navigation'
 import Link from 'next/link'
 import RichTextEditor from './RichTextEditor'
+import MediaPickerModal from './MediaPickerModal'
 import {sanitizeArticleHtml} from '@/lib/content'
 
 type Option = {id: string; title?: string; name?: string}
@@ -16,7 +17,7 @@ export type EditableArticle = {
   contentHtml: string
   mainImageUrl: string
   mainImageAlt: string
-  status: 'DRAFT' | 'PUBLISHED'
+  status: 'DRAFT' | 'IN_REVIEW' | 'SCHEDULED' | 'PUBLISHED'
   isHeadline: boolean
   isTrending: boolean
   aiInsight: string
@@ -86,6 +87,7 @@ export default function ArticleEditor({
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false)
   const [seoOpenMobile, setSeoOpenMobile] = useState(
     Boolean(initial?.metaTitle || initial?.metaDescription || initial?.videoEmbed || initial?.aiInsight),
   )
@@ -530,10 +532,14 @@ export default function ArticleEditor({
                   </label>
                   <select
                     value={form.status}
-                    onChange={(e) => update('status', e.target.value as 'DRAFT' | 'PUBLISHED')}
+                    onChange={(e) =>
+                      update('status', e.target.value as EditableArticle['status'])
+                    }
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold focus:outline-none focus:border-brand"
                   >
                     <option value="DRAFT">Draft (Belum Tayang)</option>
+                    <option value="IN_REVIEW">Review Redaktur</option>
+                    <option value="SCHEDULED">Terjadwal (Otomatis Tayang)</option>
                     <option value="PUBLISHED">Published (Tayang di Situs)</option>
                   </select>
                 </div>
@@ -541,15 +547,19 @@ export default function ArticleEditor({
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                     Tanggal &amp; Jam Tayang
+                    {form.status === 'SCHEDULED' && <span className="text-red-600"> *</span>}
                   </label>
                   <input
                     type="datetime-local"
+                    required={form.status === 'SCHEDULED'}
                     value={form.publishedAt}
                     onChange={(e) => update('publishedAt', e.target.value)}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-brand"
                   />
                   <p className="text-[11px] text-slate-400 mt-1">
-                    Kosongkan untuk memakai waktu saat berita dipublikasikan.
+                    {form.status === 'SCHEDULED'
+                      ? 'Wajib diisi. Berita otomatis tayang pada waktu ini.'
+                      : 'Kosongkan untuk memakai waktu saat berita dipublikasikan.'}
                   </p>
                 </div>
 
@@ -573,14 +583,28 @@ export default function ArticleEditor({
                 </div>
               </>
             ) : (
-              <div className="rounded-lg bg-amber-50 border border-amber-200 p-3.5">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
-                  Status: Draft (Review Redaktur)
-                </p>
-                <p className="text-xs text-amber-700 mt-1 leading-relaxed">
-                  Naskah yang Anda simpan akan masuk antrean <strong>Draft</strong> untuk ditinjau
-                  dan diterbitkan oleh Redaktur atau Admin.
-                </p>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                    Status Naskah
+                  </label>
+                  <select
+                    value={form.status === 'IN_REVIEW' ? 'IN_REVIEW' : 'DRAFT'}
+                    onChange={(e) =>
+                      update('status', e.target.value as 'DRAFT' | 'IN_REVIEW')
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold focus:outline-none focus:border-brand"
+                  >
+                    <option value="DRAFT">Draft (Simpan Sementara)</option>
+                    <option value="IN_REVIEW">Ajukan Review Redaktur</option>
+                  </select>
+                </div>
+                <div className="rounded-lg bg-amber-50 border border-amber-200 p-3.5">
+                  <p className="text-xs text-amber-800 leading-relaxed">
+                    Pilih <strong>Ajukan Review Redaktur</strong> jika naskah sudah siap ditinjau
+                    dan diterbitkan oleh Redaktur atau Admin.
+                  </p>
+                </div>
               </div>
             )}
 
@@ -593,10 +617,14 @@ export default function ArticleEditor({
                 {saving
                   ? 'Menyimpan...'
                   : !canPublish
-                    ? 'Simpan Draft untuk Review'
-                    : isEdit
-                      ? 'Simpan Perubahan'
-                      : 'Simpan Berita'}
+                    ? form.status === 'IN_REVIEW'
+                      ? 'Kirim untuk Review Redaktur'
+                      : 'Simpan Draft'
+                    : form.status === 'SCHEDULED'
+                      ? 'Jadwalkan Berita'
+                      : isEdit
+                        ? 'Simpan Perubahan'
+                        : 'Simpan Berita'}
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -701,18 +729,34 @@ export default function ArticleEditor({
 
           {/* Gambar Utama */}
           <div className="bg-white border border-slate-200/90 rounded-xl p-4 sm:p-5 space-y-3.5 shadow-2xs">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Gambar Utama
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Gambar Utama
+              </h3>
+              <button
+                type="button"
+                onClick={() => setMediaPickerOpen(true)}
+                className="text-[11px] font-bold text-brand hover:underline cursor-pointer"
+              >
+                Pilih dari Media Library
+              </button>
+            </div>
             {form.mainImageUrl && (
-              <div className="aspect-[16/10] rounded-lg bg-slate-100 overflow-hidden ring-1 ring-black/5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={form.mainImageUrl}
-                  alt={form.mainImageAlt || form.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
+              <figure>
+                <div className="aspect-[16/10] rounded-lg bg-slate-100 overflow-hidden ring-1 ring-black/5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={form.mainImageUrl}
+                    alt={form.mainImageAlt || form.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                {form.mainImageAlt.trim() && (
+                  <figcaption className="mt-1.5 text-[11px] text-slate-500 leading-snug">
+                    {form.mainImageAlt.trim()}
+                  </figcaption>
+                )}
+              </figure>
             )}
             <label className="w-full min-h-11 rounded-lg border-2 border-dashed border-brand/35 bg-brand/5 hover:bg-brand/10 text-brand text-xs font-bold flex items-center justify-center gap-2 px-3 cursor-pointer transition-colors">
               <span>{uploading ? 'Mengunggah foto...' : '+ Pilih / Ambil Foto Utama'}</span>
@@ -731,13 +775,19 @@ export default function ArticleEditor({
               placeholder="Atau tempel URL gambar (/uploads/...)"
               className="w-full min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:border-brand"
             />
-            <input
-              type="text"
-              value={form.mainImageAlt}
-              onChange={(e) => update('mainImageAlt', e.target.value)}
-              placeholder="Keterangan / alt text foto (SEO)"
-              className="w-full min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:border-brand"
-            />
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Keterangan / Caption Gambar (tampil di bawah foto)
+              </label>
+              <textarea
+                rows={2}
+                value={form.mainImageAlt}
+                onChange={(e) => update('mainImageAlt', e.target.value)}
+                placeholder="Contoh: Suasana kegiatan di Depok (Foto: Tim Dataradio.id)"
+                maxLength={220}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:border-brand"
+              />
+            </div>
           </div>
 
           {/* Kategori, Penulis & Tag Picker dengan Pencarian */}
@@ -891,16 +941,28 @@ export default function ArticleEditor({
             <select
               aria-label="Status berita"
               value={form.status}
-              onChange={(e) => update('status', e.target.value as 'DRAFT' | 'PUBLISHED')}
+              onChange={(e) =>
+                update('status', e.target.value as EditableArticle['status'])
+              }
               className="min-h-11 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-bold text-ink focus:outline-none focus:border-brand shrink-0"
             >
               <option value="DRAFT">Draft</option>
+              <option value="IN_REVIEW">Review</option>
+              <option value="SCHEDULED">Terjadwal</option>
               <option value="PUBLISHED">Tayang</option>
             </select>
           ) : (
-            <span className="min-h-11 px-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-extrabold inline-flex items-center shrink-0">
-              Draft
-            </span>
+            <select
+              aria-label="Status naskah"
+              value={form.status === 'IN_REVIEW' ? 'IN_REVIEW' : 'DRAFT'}
+              onChange={(e) =>
+                update('status', e.target.value as 'DRAFT' | 'IN_REVIEW')
+              }
+              className="min-h-11 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-xs font-bold text-amber-800 focus:outline-none focus:border-brand shrink-0"
+            >
+              <option value="DRAFT">Draft</option>
+              <option value="IN_REVIEW">Review</option>
+            </select>
           )}
 
           <button
@@ -920,12 +982,16 @@ export default function ArticleEditor({
             {saving
               ? 'Menyimpan...'
               : !canPublish
-                ? 'Simpan Draft'
-                : isEdit
-                  ? 'Simpan'
-                  : form.status === 'PUBLISHED'
-                    ? 'Terbitkan'
-                    : 'Simpan Berita'}
+                ? form.status === 'IN_REVIEW'
+                  ? 'Kirim Review'
+                  : 'Simpan Draft'
+                : form.status === 'SCHEDULED'
+                  ? 'Jadwalkan'
+                  : isEdit
+                    ? 'Simpan'
+                    : form.status === 'PUBLISHED'
+                      ? 'Terbitkan'
+                      : 'Simpan Berita'}
           </button>
         </div>
       </div>
@@ -998,6 +1064,18 @@ export default function ArticleEditor({
           </div>
         </div>
       )}
+
+      <MediaPickerModal
+        open={mediaPickerOpen}
+        onClose={() => setMediaPickerOpen(false)}
+        onSelect={(media) => {
+          update('mainImageUrl', media.url)
+          const label = media.caption || media.alt
+          if (label) {
+            update('mainImageAlt', label)
+          }
+        }}
+      />
     </>
   )
 }

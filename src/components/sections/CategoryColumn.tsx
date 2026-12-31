@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import {imageUrl} from '@/lib/sanity'
+import {imageUrl} from '@/lib/media'
 import {formatDateShort} from '@/lib/utils'
 import type {CategoryGroup} from '@/types'
 

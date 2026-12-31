@@ -4,8 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import {getArticleBySlug} from '@/lib/db-queries'
 import {getCurrentUser} from '@/lib/auth'
-import {prisma} from '@/lib/prisma'
-import {imageUrl} from '@/lib/sanity'
+import {imageUrl} from '@/lib/media'
 import {buildMetadata} from '@/lib/seo'
 import {formatDate} from '@/lib/utils'
 import {estimateHtmlReadingTime, sanitizeArticleHtml, stripHtml} from '@/lib/content'
@@ -14,6 +13,7 @@ import RelatedArticles from '@/components/ui/RelatedArticles'
 import TwitterEmbed from '@/components/ui/TwitterEmbed'
 import Breadcrumb from '@/components/ui/Breadcrumb'
 import JsonLd from '@/components/seo/JsonLd'
+import ViewTracker from '@/components/ui/ViewTracker'
 
 function getYoutubeEmbedUrl(url: string): string | null {
   const match = url.match(
@@ -45,14 +45,9 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
 
   if (!post) notFound()
 
-  const isDraft = post.status !== 'PUBLISHED'
-  if (!isDraft) {
-    // Hitung jumlah baca secara ringan untuk ranking "Populer" asli.
-    void prisma.article.update({
-      where: {id: post._id},
-      data: {viewCount: {increment: 1}},
-    }).catch(() => {})
-  }
+  const isLiveScheduled =
+    post.status === 'SCHEDULED' && new Date(post.publishedAt).getTime() <= Date.now()
+  const isDraft = post.status !== 'PUBLISHED' && !isLiveScheduled
 
   const readingTime = estimateHtmlReadingTime(post.contentHtml)
   const heroImage = imageUrl(post.mainImage, 1600, 900)
@@ -75,6 +70,7 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
 
   return (
     <>
+      {!isDraft && <ViewTracker articleId={post._id} />}
       <FloatingShareBar title={post.title} />
       <main className="max-w-3xl mx-auto pt-5 pb-12 sm:pt-10 lg:py-12 px-4">
       {isDraft && (
@@ -135,16 +131,23 @@ export default async function ArticleDetailPage({params}: {params: Promise<{slug
       </div>
 
       {heroImage && (
-        <figure className="-mx-4 sm:mx-0 mb-6 sm:mb-8 sm:rounded-xl overflow-hidden bg-slate-100 sm:ring-1 sm:ring-black/5">
-          <Image
-            src={heroImage}
-            alt={post.mainImage?.alt || post.title}
-            width={1600}
-            height={900}
-            sizes="(max-width: 768px) 100vw, 768px"
-            className="w-full h-auto"
-            priority
-          />
+        <figure className="-mx-4 sm:mx-0 mb-6 sm:mb-8">
+          <div className="sm:rounded-xl overflow-hidden bg-slate-100 sm:ring-1 sm:ring-black/5">
+            <Image
+              src={heroImage}
+              alt={post.mainImage?.alt || post.title}
+              width={1600}
+              height={900}
+              sizes="(max-width: 768px) 100vw, 768px"
+              className="w-full h-auto"
+              priority
+            />
+          </div>
+          {post.mainImage?.alt && post.mainImage.alt.trim() !== post.title.trim() && (
+            <figcaption className="mt-2 px-4 sm:px-0 text-xs sm:text-[13px] text-slate-500 leading-relaxed">
+              {post.mainImage.alt.trim()}
+            </figcaption>
+          )}
         </figure>
       )}
 

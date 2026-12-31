@@ -15,6 +15,8 @@ enum UserRole {
 
 enum ArticleStatus {
   DRAFT
+  IN_REVIEW
+  SCHEDULED
   PUBLISHED
 }
 
@@ -30,6 +32,7 @@ model User {
   updatedAt    DateTime  @updatedAt
   sessions     Session[]
   articles     Article[] @relation("ArticleCreatedBy")
+  mediaItems   MediaItem[] @relation("MediaUploadedBy")
 
   @@index([authorId])
 }
@@ -135,4 +138,22 @@ model Subscriber {
   email        String   @unique
   source       String?
   subscribedAt DateTime @default(now())
+}
+
+model MediaItem {
+  id           String   @id @default(cuid())
+  filename     String   @unique
+  url          String   @unique
+  originalName String   @default("")
+  alt          String   @default("")
+  caption      String   @default("")
+  mimeType     String   @default("image/jpeg")
+  sizeBytes    Int      @default(0)
+  uploadedById String?
+  uploadedBy   User?    @relation("MediaUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([uploadedById])
 }

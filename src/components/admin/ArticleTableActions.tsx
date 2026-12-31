@@ -41,7 +41,8 @@ export default function ArticleTableActions({
     setBusy(false)
   }
 
-  const canModify = canPublish || status !== 'PUBLISHED'
+  const isLocked = !canPublish && (status === 'PUBLISHED' || status === 'SCHEDULED')
+  const canModify = !isLocked
 
   if (layout === 'mobile-card') {
     return (
@@ -84,7 +85,9 @@ export default function ArticleTableActions({
           </button>
         )}
         {!canModify && (
-          <span className="text-xs font-medium text-slate-400">Terkunci (Sudah Tayang)</span>
+          <span className="text-xs font-medium text-slate-400">
+            {status === 'SCHEDULED' ? 'Terkunci (Terjadwal)' : 'Terkunci (Sudah Tayang)'}
+          </span>
         )}
       </div>
     )
@@ -123,7 +126,9 @@ export default function ArticleTableActions({
         </button>
       )}
       {!canModify && (
-        <span className="text-[11px] font-medium text-slate-400">Terkunci (Tayang)</span>
+        <span className="text-[11px] font-medium text-slate-400">
+          {status === 'SCHEDULED' ? 'Terkunci (Terjadwal)' : 'Terkunci (Tayang)'}
+        </span>
       )}
     </div>
   )

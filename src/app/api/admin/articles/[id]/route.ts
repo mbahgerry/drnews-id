@@ -13,7 +13,7 @@ const updateSchema = z.object({
   contentHtml: z.string().optional(),
   mainImageUrl: z.string().max(500).nullable().optional(),
   mainImageAlt: z.string().max(220).nullable().optional(),
-  status: z.enum(['DRAFT', 'PUBLISHED']).optional(),
+  status: z.enum(['DRAFT', 'IN_REVIEW', 'SCHEDULED', 'PUBLISHED']).optional(),
   isHeadline: z.boolean().optional(),
   isTrending: z.boolean().optional(),
   aiInsight: z.string().max(1000).nullable().optional(),
@@ -66,9 +66,12 @@ export async function PATCH(
   }
 
   const isPublisher = canPublish(user)
-  if (!isPublisher && existing.status === ArticleStatus.PUBLISHED) {
+  if (
+    !isPublisher &&
+    (existing.status === ArticleStatus.PUBLISHED || existing.status === ArticleStatus.SCHEDULED)
+  ) {
     return NextResponse.json(
-      {message: 'Berita yang sudah tayang hanya dapat diubah oleh Redaktur atau Admin.'},
+      {message: 'Berita yang sudah tayang atau terjadwal hanya dapat diubah oleh Redaktur atau Admin.'},
       {status: 403},
     )
   }
@@ -99,13 +102,26 @@ export async function PATCH(
 
   const nextStatus: ArticleStatus = isPublisher
     ? ((data.status ?? existing.status) as ArticleStatus)
-    : ArticleStatus.DRAFT
+    : data.status === 'IN_REVIEW'
+      ? ArticleStatus.IN_REVIEW
+      : data.status === 'DRAFT'
+        ? ArticleStatus.DRAFT
+        : existing.status
   let publishedAt = existing.publishedAt
   if (isPublisher) {
     if (data.publishedAt !== undefined) {
       publishedAt = data.publishedAt ? new Date(data.publishedAt) : null
     } else if (nextStatus === ArticleStatus.PUBLISHED && !existing.publishedAt) {
       publishedAt = new Date()
+    }
+  }
+
+  if (nextStatus === ArticleStatus.SCHEDULED) {
+    if (!publishedAt || Number.isNaN(publishedAt.getTime())) {
+      return NextResponse.json(
+        {message: 'Tanggal & jam tayang wajib diisi untuk artikel terjadwal.'},
+        {status: 400},
+      )
     }
   }
 
@@ -139,6 +155,8 @@ export async function PATCH(
   revalidatePath(`/artikel/${existing.slug}`)
   revalidatePath(`/artikel/${article.slug}`)
   revalidatePath('/sitemap.xml')
+  revalidatePath('/news-sitemap.xml')
+  revalidatePath('/rss.xml')
 
   return NextResponse.json({article})
 }
@@ -159,9 +177,12 @@ export async function DELETE(
   if (!canAccessArticle(user, existing)) {
     return NextResponse.json({message: 'Anda tidak memiliki akses untuk menghapus berita ini'}, {status: 403})
   }
-  if (!canPublish(user) && existing.status === ArticleStatus.PUBLISHED) {
+  if (
+    !canPublish(user) &&
+    (existing.status === ArticleStatus.PUBLISHED || existing.status === ArticleStatus.SCHEDULED)
+  ) {
     return NextResponse.json(
-      {message: 'Berita yang sudah tayang hanya dapat dihapus oleh Redaktur atau Admin.'},
+      {message: 'Berita yang sudah tayang atau terjadwal hanya dapat dihapus oleh Redaktur atau Admin.'},
       {status: 403},
     )
   }
@@ -172,6 +193,8 @@ export async function DELETE(
   revalidatePath('/artikel')
   revalidatePath(`/artikel/${existing.slug}`)
   revalidatePath('/sitemap.xml')
+  revalidatePath('/news-sitemap.xml')
+  revalidatePath('/rss.xml')
 
   return NextResponse.json({ok: true})
 }

@@ -9,18 +9,8 @@ const nextConfig = {
   // pengunjung dan hanya memberi tahu penyerang framework & versi yang dipakai.
   poweredByHeader: false,
 
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'cdn.sanity.io',
-      },
-    ],
-  },
-  // Diperlukan supaya Sanity Studio yang di-embed tidak dioptimasi ulang oleh Next.js
-  transpilePackages: ['sanity', '@sanity/vision', 'styled-components'],
+  images: {},
   eslint: {
-    // Studio Sanity bawaan punya beberapa aturan lint yang beda, jangan sampai gagal build
     ignoreDuringBuilds: false,
   },
 
@@ -39,7 +29,7 @@ const nextConfig = {
         ],
       },
       {
-        // Endpoint AI & webhook tidak boleh di-cache oleh CDN/proxy mana pun,
+        // Endpoint AI & admin API tidak boleh di-cache oleh CDN/proxy mana pun,
         // dan tidak boleh ikut muncul di hasil pencarian.
         source: '/api/:path*',
         headers: [
@@ -48,8 +38,8 @@ const nextConfig = {
         ],
       },
       {
-        // Halaman admin -- lapisan kedua selain metadata robots di studio/layout.tsx.
-        source: '/studio/:path*',
+        // Halaman admin redaksi -- lapisan kedua selain metadata robots di admin/layout.tsx.
+        source: '/admin/:path*',
         headers: [{key: 'X-Robots-Tag', value: 'noindex, nofollow'}],
       },
     ]

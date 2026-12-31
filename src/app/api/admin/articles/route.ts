@@ -13,7 +13,7 @@ const articleSchema = z.object({
   contentHtml: z.string().optional().default(''),
   mainImageUrl: z.string().max(500).nullable().optional(),
   mainImageAlt: z.string().max(220).nullable().optional(),
-  status: z.enum(['DRAFT', 'PUBLISHED']).default('DRAFT'),
+  status: z.enum(['DRAFT', 'IN_REVIEW', 'SCHEDULED', 'PUBLISHED']).default('DRAFT'),
   isHeadline: z.boolean().default(false),
   isTrending: z.boolean().default(false),
   aiInsight: z.string().max(1000).nullable().optional(),
@@ -85,10 +85,23 @@ export async function POST(req: NextRequest) {
   }
 
   const isPublisher = canPublish(user)
-  const finalStatus: ArticleStatus = isPublisher ? (data.status as ArticleStatus) : ArticleStatus.DRAFT
+  const finalStatus: ArticleStatus = isPublisher
+    ? (data.status as ArticleStatus)
+    : data.status === 'IN_REVIEW'
+      ? ArticleStatus.IN_REVIEW
+      : ArticleStatus.DRAFT
   const finalIsHeadline = isPublisher ? data.isHeadline : false
   const finalIsTrending = isPublisher ? data.isTrending : false
   const finalAuthorId = isPublisher ? data.authorId || null : user.authorId || data.authorId || null
+
+  if (finalStatus === ArticleStatus.SCHEDULED) {
+    if (!data.publishedAt || Number.isNaN(new Date(data.publishedAt).getTime())) {
+      return NextResponse.json(
+        {message: 'Tanggal & jam tayang wajib diisi untuk artikel terjadwal.'},
+        {status: 400},
+      )
+    }
+  }
 
   const publishedAt =
     finalStatus === ArticleStatus.PUBLISHED
@@ -128,6 +141,8 @@ export async function POST(req: NextRequest) {
   revalidatePath('/artikel')
   revalidatePath(`/artikel/${article.slug}`)
   revalidatePath('/sitemap.xml')
+  revalidatePath('/news-sitemap.xml')
+  revalidatePath('/rss.xml')
 
   return NextResponse.json({article}, {status: 201})
 }

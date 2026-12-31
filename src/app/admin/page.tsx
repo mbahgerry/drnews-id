@@ -36,7 +36,8 @@ export default async function AdminDashboardPage({
 
   const sp = await searchParams
   const q = (sp.q || '').trim()
-  const statusFilter = sp.status === 'PUBLISHED' || sp.status === 'DRAFT' ? sp.status : 'ALL'
+  const validStatuses = ['PUBLISHED', 'SCHEDULED', 'IN_REVIEW', 'DRAFT']
+  const statusFilter = sp.status && validStatuses.includes(sp.status) ? sp.status : 'ALL'
   const categoryFilter = (sp.category || '').trim()
   const currentPage = Math.max(1, Number.parseInt(sp.page || '1', 10) || 1)
 
@@ -74,6 +75,8 @@ export default async function AdminDashboardPage({
     filteredTotal,
     totalCount,
     publishedCount,
+    scheduledCount,
+    inReviewCount,
     draftCount,
     categoryCount,
     subscriberCount,
@@ -92,6 +95,8 @@ export default async function AdminDashboardPage({
     prisma.article.count({where}),
     prisma.article.count({where: ownerScope}),
     prisma.article.count({where: {AND: [ownerScope, {status: ArticleStatus.PUBLISHED}]}}),
+    prisma.article.count({where: {AND: [ownerScope, {status: ArticleStatus.SCHEDULED}]}}),
+    prisma.article.count({where: {AND: [ownerScope, {status: ArticleStatus.IN_REVIEW}]}}),
     prisma.article.count({where: {AND: [ownerScope, {status: ArticleStatus.DRAFT}]}}),
     prisma.category.count(),
     prisma.subscriber.count(),
@@ -108,15 +113,33 @@ export default async function AdminDashboardPage({
     ? [
         {label: 'Total Artikel', value: totalCount, accent: 'text-ink'},
         {label: 'Tayang', value: publishedCount, accent: 'text-emerald-700'},
-        {label: 'Draft / Review', value: draftCount, accent: 'text-amber-700'},
-        {label: 'Kategori', value: categoryCount, accent: 'text-brand'},
-        {label: 'Newsletter', value: subscriberCount, accent: 'text-indigo-700'},
+        {label: 'Terjadwal', value: scheduledCount, accent: 'text-sky-700'},
+        {label: 'Review Redaktur', value: inReviewCount, accent: 'text-amber-700'},
+        {label: 'Draft', value: draftCount, accent: 'text-slate-600'},
       ]
     : [
         {label: 'Berita Saya', value: totalCount, accent: 'text-ink'},
         {label: 'Sudah Tayang', value: publishedCount, accent: 'text-emerald-700'},
-        {label: 'Menunggu Review', value: draftCount, accent: 'text-amber-700'},
+        {label: 'Menunggu Review', value: inReviewCount, accent: 'text-amber-700'},
+        {label: 'Draft', value: draftCount, accent: 'text-slate-600'},
       ]
+
+  // Simpan referensi count agar tidak warning unused jika ditampilkan di filter dropdown
+  void categoryCount
+  void subscriberCount
+
+  const statusBadge = (status: ArticleStatus) => {
+    if (status === 'PUBLISHED') {
+      return {label: 'Tayang', cls: 'bg-emerald-100 text-emerald-800'}
+    }
+    if (status === 'SCHEDULED') {
+      return {label: 'Terjadwal', cls: 'bg-sky-100 text-sky-800'}
+    }
+    if (status === 'IN_REVIEW') {
+      return {label: 'Review', cls: 'bg-amber-100 text-amber-800'}
+    }
+    return {label: 'Draft', cls: 'bg-slate-200 text-slate-700'}
+  }
 
   return (
     <>
@@ -188,6 +211,8 @@ export default async function AdminDashboardPage({
           >
             <option value="ALL">Semua Status</option>
             <option value="PUBLISHED">Tayang ({publishedCount})</option>
+            <option value="SCHEDULED">Terjadwal ({scheduledCount})</option>
+            <option value="IN_REVIEW">Review ({inReviewCount})</option>
             <option value="DRAFT">Draft ({draftCount})</option>
           </select>
 
@@ -260,15 +285,16 @@ export default async function AdminDashboardPage({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                      <span
-                        className={
-                          a.status === 'PUBLISHED'
-                            ? 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
-                            : 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800'
-                        }
-                      >
-                        {a.status === 'PUBLISHED' ? 'Tayang' : 'Draft'}
-                      </span>
+                      {(() => {
+                        const badge = statusBadge(a.status)
+                        return (
+                          <span
+                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${badge.cls}`}
+                          >
+                            {badge.label}
+                          </span>
+                        )
+                      })()}
                       {a.category && (
                         <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
                           {a.category.title}
@@ -389,15 +415,16 @@ export default async function AdminDashboardPage({
                         )}
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span
-                          className={
-                            a.status === 'PUBLISHED'
-                              ? 'text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
-                              : 'text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700'
-                          }
-                        >
-                          {a.status === 'PUBLISHED' ? 'Tayang' : 'Draft'}
-                        </span>
+                        {(() => {
+                          const badge = statusBadge(a.status)
+                          return (
+                            <span
+                              className={`text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full ${badge.cls}`}
+                            >
+                              {badge.label}
+                            </span>
+                          )
+                        })()}
                       </td>
                       <td className="px-4 py-3.5 text-slate-600 tabular-nums whitespace-nowrap">
                         {a.viewCount.toLocaleString('id-ID')}

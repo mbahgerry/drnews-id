@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import {imageUrl} from '@/lib/sanity'
+import {imageUrl} from '@/lib/media'
 import {getTrendingInsights} from '@/lib/db-queries'
 
 // Section AI-powered di homepage: "Berita dan Wawasan yang Sedang Tren".

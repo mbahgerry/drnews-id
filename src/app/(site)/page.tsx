@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import {getHomepageData, getCategories} from '@/lib/db-queries'
-import {imageUrl} from '@/lib/sanity'
+import {imageUrl} from '@/lib/media'
 import {formatDateShort} from '@/lib/utils'
 import HeroSection from '@/components/sections/HeroSection'
 import TrendingStrip from '@/components/sections/TrendingStrip'

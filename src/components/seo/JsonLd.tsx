@@ -1,5 +1,5 @@
 import {SITE_NAME, SITE_URL} from '@/lib/constants'
-import {imageUrl} from '@/lib/sanity'
+import {imageUrl} from '@/lib/media'
 
 type Props = {
   title: string

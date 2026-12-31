@@ -10,3 +10,11 @@ export function mediaUrl(source: MediaImage): string | null {
   }
   return null
 }
+
+// Pengganti ringan untuk helper imageUrl sebelumnya dari Sanity.
+// Parameter width/height diterima untuk kompatibilitas pemanggil yang ada.
+export function imageUrl(source: MediaImage, _width?: number, _height?: number): string | null {
+  void _width
+  void _height
+  return mediaUrl(source)
+}

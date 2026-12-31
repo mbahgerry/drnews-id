@@ -1,5 +1,5 @@
 import type {Metadata} from 'next'
-import {imageUrl} from './sanity'
+import {imageUrl} from './media'
 import {SITE_NAME, SITE_URL, SITE_DESCRIPTION} from './constants'
 
 type SeoInput = {

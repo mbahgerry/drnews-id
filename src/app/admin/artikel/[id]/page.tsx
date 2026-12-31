@@ -27,7 +27,10 @@ export default async function EditArticlePage({
   ])
 
   if (!article) notFound()
-  if (!canAccessArticle(user, article) || (!isPublisher && article.status === 'PUBLISHED')) {
+  if (
+    !canAccessArticle(user, article) ||
+    (!isPublisher && (article.status === 'PUBLISHED' || article.status === 'SCHEDULED'))
+  ) {
     redirect('/admin')
   }
 

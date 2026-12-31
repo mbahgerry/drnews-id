@@ -17,12 +17,7 @@
     "node": ">=20.9.0"
   },
   "dependencies": {
-    "@portabletext/react": "^3.2.0",
     "@prisma/client": "^6.19.3",
-    "@sanity/client": "^6.24.0",
-    "@sanity/image-url": "^1.1.0",
-    "@sanity/ui": "^2.11.0",
-    "@sanity/vision": "^3.62.0",
     "@tiptap/extension-image": "^3.35.3",
     "@tiptap/extension-link": "^3.35.3",
     "@tiptap/extension-placeholder": "^3.35.3",
@@ -32,13 +27,10 @@
     "@tiptap/starter-kit": "^3.35.3",
     "bcryptjs": "^2.4.3",
     "next": "^15.0.0",
-    "next-sanity": "^9.8.0",
     "prisma": "^6.19.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "sanity": "^3.62.0",
     "sharp": "^0.35.6",
-    "styled-components": "^6.1.13",
     "zod": "^3.25.76"
   },
   "devDependencies": {
